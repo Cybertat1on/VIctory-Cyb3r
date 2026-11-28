@@ -39,6 +39,7 @@ A fresh profile starts in Series S with 1920×1080 output, a 30 FPS cap and fram
 | `-Windowed` | Start in a window. |
 | `-MouseSensitivity 1.25` | Set mouse look sensitivity. The default is `1.0`. |
 | `-NoMouse` | Use the original keyboard layout. |
+| `-NoArchiveCache` | Disable the Windows file cache for synchronous reads of local game archives. |
 | `-Profile city-test` | Keep saves and logs in a separate local profile. |
 | `-CacheDirectory` | Use a separate local shader and pipeline cache. |
 | `-WarmOnly` | Translate local shaders and compile recorded pipelines, then exit. |

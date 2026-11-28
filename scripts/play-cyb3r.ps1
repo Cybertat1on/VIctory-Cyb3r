@@ -8,6 +8,7 @@ param(
     [ValidateRange(0.05, 20.0)][double]$MouseSensitivity = 1.0,
     [switch]$Windowed,
     [switch]$NoMouse,
+    [switch]$NoArchiveCache,
     [switch]$WarmOnly,
     [string]$InputFile
 )
@@ -51,7 +52,8 @@ $options = @(
     '--set', 'VICTORY_DLSS_PRESET=k',
     '--set', 'VICTORY_PIPELINE_BOOK=1',
     '--set', 'VICTORY_WARMUP_RESTART=0',
-    '--set', 'VICTORY_MFG_UNLOCKER=0'
+    '--set', 'VICTORY_MFG_UNLOCKER=0',
+    '--set', ('VICTORY_FILE_BUFFERED=' + [int](!$NoArchiveCache))
 )
 $options += '--set', ('VICTORY_MOUSE=' + [int](!$NoMouse))
 $options += '--set', ('VICTORY_FULLSCREEN=' + [int](!$Windowed))
