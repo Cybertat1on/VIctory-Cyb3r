@@ -77,9 +77,11 @@ Measured on a Ryzen 7 7800X3D, GeForce RTX 5060 Ti 16 GB (driver 621.40), 32 GB 
 
 Each run sampled 24 reporting windows over 120 seconds with a warmed cache. P10 is the 10th percentile across those windows. The first warm-up took 23.4 minutes and built 5,048 of 5,055 pipelines in the startup library.
 
-A separate diagnostic walk reached Washington Beach on foot. Nine five-second samples outside the hotel ranged from 14.4 to 18.8 rendered FPS, with a median of 17.0 and no queued pipelines. That run included frame capture. Performance in downtown traffic, chases and the full campaign is still unverified.
+A separate diagnostic walk reached Washington Beach on foot. Nine five-second samples outside the hotel ranged from 14.4 to 18.8 rendered FPS, with a median of 17.0 and no queued pipelines. A two-minute night drive included traffic, stops and collisions. It reached a median of 14.1 rendered FPS and a P10 of 12.8. The pipeline queue peaked at two. Both tests included frame capture. Downtown routes, police chases and the full campaign are still unverified.
 
 The prologue head blend-shape pipeline is now queued at creation. In an isolated comparison on the same GPU, it was ready 67.8 seconds before the first bind. The control finished 74 ms after the bind. Faces were visible in the inspected frames of both runs. [Upstream change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/703)
+
+With the normal launcher and warmed cache, the prologue measured 26.3 median rendered FPS and a P10 of 20.2 over 260 seconds. The pipeline queue stayed empty. The slowest reporting window was 12.8 FPS.
 
 The tested DLSS profile targets GeForce RTX. The launcher can also start without Streamline on a GPU that meets the Direct3D 12 requirements. Performance on other GPUs and systems with less RAM has yet to be measured.
 
