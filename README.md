@@ -87,6 +87,8 @@ The prologue head blend-shape pipeline is now queued at creation. In an isolated
 
 With the normal launcher and warmed cache, the prologue measured 26.3 median rendered FPS and a P10 of 20.2 over 260 seconds. The pipeline queue stayed empty. The slowest reporting window was 12.8 FPS.
 
+The launcher enables the Windows file cache for synchronous reads of game archives. On a Samsung 860 EVO SATA SSD, a warmed A/B test of the same Feng Shui save reached the first world timing sample in **70.9 → 60.6 seconds (14.4% less)** with an empty pipeline queue in both runs. The test measured loading time. [Upstream file I/O work](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/941)
+
 The tested DLSS profile targets GeForce RTX. The launcher can also start without Streamline on a GPU that meets the Direct3D 12 requirements. Performance on other GPUs and systems with less RAM has yet to be measured.
 
 ## Credits
