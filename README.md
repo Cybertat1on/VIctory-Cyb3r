@@ -1,0 +1,77 @@
+# VIctory-Cyb3r
+
+[Русский](README.ru.md)
+
+![VIctory-Cyb3r cover](docs/media/cover.png)
+
+VIctory-Cyb3r is a source-only Windows build of the VIctory Xbox Series compatibility layer. It adds a keyboard and mouse layout and a launcher for Series S with 1920×1080 output.
+
+## Requirements
+
+- Windows 11 x64 and PowerShell 7.
+- An AVX2-capable CPU and a Direct3D 12 GPU with Shader Model 6.6 and mesh shader support.
+- Rust and Cargo with the `x86_64-pc-windows-msvc` target, MSVC Build Tools and a Windows SDK. The checkout pins Rust 1.98.1 in [rust-toolchain.toml](rust-toolchain.toml).
+- Your own complete local Xbox Series game files, with `game_scarlett_master.exe` in the game directory.
+- A local copy of the BCPack format tables you are authorised to use. Keep the game files, tables and derived cache outside the checkout. [Asset policy](docs/asset-policy.md)
+
+## Quick start
+
+1. Install [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows), [Rust via rustup](https://rust-lang.org/tools/install/) and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio) with **Desktop development with C++**.
+2. Clone this repository and open **`Cyb3r.cmd`**. Select your game folder and BCPack table file. To enable DLSS Quality, select the local [NVIDIA Streamline SDK](https://github.com/NVIDIA-RTX/Streamline) DLL directory.
+3. The launcher builds on first use and opens Full HD. On later runs, open **`Cyb3r.cmd`** again. Settings stay in `%LOCALAPPDATA%\VIctory-Cyb3r`.
+
+Run `Cyb3r.cmd setup` to change the saved paths. Run `Cyb3r.cmd warm` to warm the cache without starting the game. The manual command below rebuilds from source.
+
+## Manual launch
+
+```powershell
+cargo build --locked --profile diag -p victory --features diagnostics
+$game = Read-Host 'Game folder'
+$tables = Read-Host 'BCPack table file'
+$streamline = Read-Host 'NVIDIA Streamline folder (optional)'
+.\scripts\play-cyb3r.ps1 -GameDirectory $game -BCPackTables $tables -StreamlineDirectory $streamline
+```
+
+The launcher selects Series S, 1920×1080 output and a 30 FPS cap. Frame generation starts disabled. It records the pipelines encountered in play for offline warm-up. [Launcher source](scripts/play-cyb3r.ps1)
+
+| Option | Effect |
+| --- | --- |
+| `-Windowed` | Start in a window. |
+| `-MouseSensitivity 1.25` | Set mouse look sensitivity. The default is `1.0`. |
+| `-NoMouse` | Use the original keyboard layout. |
+| `-Profile city-test` | Keep saves and logs in a separate local profile. |
+| `-CacheDirectory` | Use a separate local shader and pipeline cache. |
+| `-WarmOnly` | Translate local shaders and compile recorded pipelines, then exit. |
+
+The warm-up resumes from completed work after an interruption. To add pipelines from other levels, visit those levels and warm the same cache again. Diagnostic logs stay under the selected local profile.
+
+## Controls
+
+Click inside the game or press **F9** to capture the mouse. **F9** releases it. **Alt+Tab** releases it temporarily and returning to the game restores capture while it is enabled. The game shows Xbox controller prompts, so the table lists the corresponding buttons.
+
+| Key or input | Action or Xbox control |
+| --- | --- |
+| **W A S D** | Move with the left stick. |
+| **Mouse** or **I J K L** | Look with the right stick. |
+| **Left mouse** or **C** / **Right mouse** or **Z** | Right trigger (RT) / left trigger (LT). |
+| **Middle mouse** or **H** / **Left Ctrl** | Right stick click (R3) / left stick click (L3). |
+| **Enter** or **Left Shift** | A. Use Enter to confirm in menus. |
+| **Backspace** or **R** | B. Use Backspace to go back in menus. |
+| **E**, **F** or **Y** | Y. |
+| **Space** or **X** | X. Space maps to RB in driving mode. |
+| **Tab** / **Q** | Left bumper (LB) / right bumper (RB). |
+| **Arrow keys** | D-pad. |
+| **Esc** / **M** or **V** | Menu / View. |
+| **G** | Toggle driving mode. In this mode **W** is RT, **S** is LT and **A D** steer with the left stick. Press **G** again when you get out. |
+
+## Performance
+
+Measurements pending.
+
+## Credits
+
+VIctory-Cyb3r uses public [VIctory-NVIDIA .8](https://github.com/trustno1-coder/VIctory-NVIDIA/tree/64d4931b3dd90305134512b805fc98f04119fb6e), built on [Marvisak/VIctory](https://github.com/Marvisak/VIctory). Changes dated November 28, 2026 add the keyboard and mouse layout, local setup and offline warm-up, external BCPack input and the F1 restart settings from [VIctory-NVIDIA .9](https://github.com/trustno1-coder/VIctory-NVIDIA/releases/tag/v2026.11.27.9). External BCPack work follows [Vice-Tay #366](https://github.com/TaynanGT/Vice-Tay/pull/366). See the [upstream contributor credits](docs/credits.md).
+
+## License
+
+The code is licensed under [GPL-3.0-or-later](LICENSE). VIctory-Cyb3r is an independent project.
