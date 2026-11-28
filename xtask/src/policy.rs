@@ -33,8 +33,10 @@ const ALLOWED_NAMES: &[&str] = &[
 const ALLOWED_TEXT_PATHS: &[&str] = &[
     "docs/.nojekyll",
     "docs/index.html",
+    "docs/render-benchmarks.py",
     "linux/wineserver/view-tree.patch",
     "scripts/faultbook.py",
+    "scripts/key-bindings.default.cfg",
 ];
 
 // Reviewed documentation images, bound to exact content.
@@ -45,7 +47,11 @@ const ALLOWED_DOC_IMAGES: &[(&str, &str)] = &[
     ),
     (
         "docs/media/frame-pacing.png",
-        "a09602e7c2aea8d34560990a4e426e23303c1df8b387904bf0407d5a329ab04a",
+        "fc0b45005f29213ea624c69b198385a41f05d73b9331e755758cedcdfe05b189",
+    ),
+    (
+        "docs/media/frame-pacing.ru.png",
+        "3521bcc1de7a0f3d73ce759cb3cfd2f3fbdfcf8d323bc6d9a4664a435d5bd5ae",
     ),
 ];
 

@@ -1,0 +1,110 @@
+{
+  "date": "2026-11-28",
+  "hardware": {
+    "cpu": "Ryzen 7 7800X3D",
+    "gpu": "RTX 5060 Ti",
+    "vram_gb": 16,
+    "driver": "621.40",
+    "ram_gb": 32,
+    "ram_type": "DDR5-4800",
+    "benchmark_drive": "Samsung 860 EVO (SATA)",
+    "os": "Windows 11 Pro"
+  },
+  "profile": {
+    "output": "1920×1080",
+    "internal": "1280×720",
+    "console": "Series S",
+    "upscaler": "DLSS Quality / K",
+    "frame_generation": false,
+    "cap_fps": 30
+  },
+  "goals": {
+    "stable_fps": 30,
+    "target_fps": 60
+  },
+  "warmup": {
+    "compiled": 5048,
+    "selected": 5055,
+    "minutes": 23.4
+  },
+  "scenes": [
+    {
+      "id": "prologue",
+      "en": "Prologue · warmed run",
+      "ru": "Пролог · прогретый запуск",
+      "median_fps": 26.3,
+      "p10_fps": 20.2,
+      "median_frame_ms": 38,
+      "intervals": 51,
+      "seconds": 260,
+      "peak_pso": 0
+    },
+    {
+      "id": "company-cars",
+      "en": "Company Cars · hotel",
+      "ru": "«Служебные машины» · отель",
+      "median_fps": 25.95,
+      "p10_fps": 19.4,
+      "median_frame_ms": 38.6,
+      "intervals": 24,
+      "seconds": 120,
+      "peak_pso": 0
+    },
+    {
+      "id": "gone-fishing",
+      "en": "Gone Fishing · shoreline",
+      "ru": "«Крупный улов» · берег",
+      "median_fps": 21.55,
+      "p10_fps": 15.4,
+      "median_frame_ms": 46.4,
+      "intervals": 24,
+      "seconds": 120,
+      "peak_pso": 0
+    },
+    {
+      "id": "before-prison",
+      "en": "Before prison · TV room",
+      "ru": "Перед тюрьмой · у телевизора",
+      "median_fps": 20.1,
+      "p10_fps": 18,
+      "median_frame_ms": 49.9,
+      "intervals": 35,
+      "seconds": 180,
+      "peak_pso": 0
+    },
+    {
+      "id": "feng-shui",
+      "en": "Feng Shui · roadside",
+      "ru": "«Фэншуй» · обочина",
+      "median_fps": 18.85,
+      "p10_fps": null,
+      "median_frame_ms": 53.05,
+      "intervals": 4,
+      "seconds": 24,
+      "peak_pso": 0
+    },
+    {
+      "id": "washington-beach",
+      "en": "Washington Beach · night drive",
+      "ru": "Вашингтон-Бич · ночная поездка",
+      "median_fps": 14.1,
+      "p10_fps": 12.8,
+      "median_frame_ms": 70.8,
+      "intervals": 23,
+      "seconds": 120,
+      "peak_pso": 2,
+      "frame_capture": true
+    }
+  ],
+  "loading": [
+    {
+      "id": "windows-archive-cache",
+      "en": "Loading · Windows archive cache",
+      "ru": "Загрузка · кэш архивов Windows",
+      "before_seconds": 70.86,
+      "after_seconds": 60.63,
+      "note_en": "Feng Shui · SATA · same save and warmed PSOs",
+      "note_ru": "«Фэншуй» · SATA · тот же сейв и прогретые PSO"
+    }
+  ]
+}
