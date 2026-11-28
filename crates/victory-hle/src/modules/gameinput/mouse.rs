@@ -102,7 +102,7 @@ pub(in crate::modules) fn pad_enabled() -> bool {
 }
 
 fn settings_menu_open() -> bool {
-    victory_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed)
+    victory_gpu::SETTINGS_MENU_OPEN.load(Ordering::Acquire)
 }
 
 /// Raw Input is process-wide. Inspect the registrations before adding ours.
@@ -261,7 +261,15 @@ pub(in crate::modules) fn window_message(
         || message == wm::WM_ACTIVATE && !deactivated;
     let cursor_in_client = message == wm::WM_SETCURSOR && lparam as u32 & 0xffff == wm::HTCLIENT;
     let moves = matches!(message, wm::WM_MOVE | wm::WM_SIZE);
-    if !toggle && !click && !loses_focus && !gains_focus && !cursor_in_client && !moves {
+    let menu_changed = message >= 0xc000 && message == victory_gpu::settings_menu_changed_message();
+    if !toggle
+        && !click
+        && !loses_focus
+        && !gains_focus
+        && !cursor_in_client
+        && !moves
+        && !menu_changed
+    {
         return false;
     }
     let mut capture = lock(&CAPTURE);
@@ -275,6 +283,19 @@ pub(in crate::modules) fn window_message(
         release(&mut capture);
     } else if toggle && lparam & (1 << 30) != 0 {
         return true; // Ignore key repeat.
+    } else if settings_menu_open() {
+        if capture.clip.is_some() {
+            release(&mut capture);
+            tracing::info!("mouse capture suspended while F1 is open");
+        }
+        if toggle {
+            capture.resume_on_focus = !capture.resume_on_focus;
+        }
+        if cursor_in_client {
+            // SAFETY: give the window's client area a visible cursor while the menu is open.
+            unsafe { wm::SetCursor(wm::LoadCursorW(null_mut(), wm::IDC_ARROW)) };
+        }
+        return menu_changed || toggle || click || cursor_in_client;
     } else if toggle && capture.clip.is_some() {
         capture.resume_on_focus = false;
         release(&mut capture);
@@ -283,7 +304,7 @@ pub(in crate::modules) fn window_message(
     } else if capture.clip.is_none()
         && (click
             || toggle
-            || capture.resume_on_focus && (gains_focus || cursor_in_client || moves))
+            || capture.resume_on_focus && (menu_changed || gains_focus || cursor_in_client || moves))
     {
         capture.clip = clip_to_client(window);
         if capture.clip.is_some() {
@@ -294,7 +315,7 @@ pub(in crate::modules) fn window_message(
             // SAFETY: hide the pointer for this window while it owns the capture.
             unsafe { wm::SetCursor(null_mut()) };
             tracing::info!(restored = !click && !toggle, "mouse camera captured");
-            return click || toggle || cursor_in_client;
+            return menu_changed || click || toggle || cursor_in_client;
         }
     } else if capture.clip.is_some() {
         if cursor_in_client {
@@ -310,7 +331,7 @@ pub(in crate::modules) fn window_message(
             }
         }
     }
-    false
+    menu_changed
 }
 
 /// Observe a foreground mouse packet without taking it from the title's procedure.

@@ -25,12 +25,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_DOWN, VK_ESCAPE, VK_F1, VK_LEFT, VK_RETURN, VK_RIGHT, VK_UP,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, PostMessageW,
+};
 
 use super::font::{colours, glyph};
 use super::{Host, HostList, transition};
@@ -385,12 +388,22 @@ pub(super) struct Menu {
 }
 
 impl Menu {
-    pub(super) fn new() -> Menu {
+    fn set_open(hwnd: HWND, open: bool) {
+        if crate::SETTINGS_MENU_OPEN.swap(open, Ordering::Release) != open {
+            let message = crate::settings_menu_changed_message();
+            if message != 0 {
+                // SAFETY: the presenter owns this HWND; only the window thread changes the cursor.
+                unsafe { PostMessageW(hwnd.0, message, 0, 0) };
+            }
+        }
+    }
+
+    pub(super) fn new(hwnd: HWND) -> Menu {
         // Start the key thread now: F1 must be seen while the menu is closed.
         let _ = keys();
         // `VICTORY_MENU_OPEN=1`: shown from the start (to look at it in a run nobody presses keys in).
         if std::env::var_os("VICTORY_MENU_OPEN").is_some_and(|v| v == "1") {
-            crate::SETTINGS_MENU_OPEN.store(true, Ordering::Relaxed);
+            Self::set_open(hwnd, true);
         }
         let values: Vec<String> = ITEMS.iter().map(|i| get(i.var)).collect();
         Menu { started: values.clone(), values, at: 0, note: String::new(), changed: true, painted: None, buffers: None, failed: false }
@@ -609,7 +622,7 @@ impl Menu {
     }
 
     /// A frame was presented: the keys pressed since the last one.
-    pub(super) fn frame(&mut self) {
+    pub(super) fn frame(&mut self, hwnd: HWND) {
         self.warmup();
         let pressed = std::mem::take(&mut *keys().lock().unwrap_or_else(|e| e.into_inner()));
         if pressed.is_empty() {
@@ -619,7 +632,7 @@ impl Menu {
         for vk in pressed {
             let open = Self::open();
             if vk == VK_F1 || (open && vk == VK_ESCAPE) {
-                crate::SETTINGS_MENU_OPEN.store(!open && vk == VK_F1, Ordering::Relaxed);
+                Self::set_open(hwnd, !open && vk == VK_F1);
                 self.note.clear();
                 self.changed = true;
                 continue;
@@ -654,7 +667,7 @@ impl Menu {
                         }
                     }
                     3 => self.reset(),
-                    _ => crate::SETTINGS_MENU_OPEN.store(false, Ordering::Relaxed),
+                    _ => Self::set_open(hwnd, false),
                 },
                 _ => {}
             }

@@ -47,6 +47,20 @@ mod host;
 /// The F1 settings menu is shown (`host/menu.rs`): the title gets no keyboard meanwhile
 /// (read by the input module).
 pub static SETTINGS_MENU_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A window-thread notification so the input layer can release or restore cursor capture.
+#[cfg(windows)]
+pub fn settings_menu_changed_message() -> u32 {
+    static MESSAGE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *MESSAGE.get_or_init(|| {
+        // SAFETY: the macro returns a static, nul-terminated UTF-16 name.
+        unsafe {
+            windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW(
+                windows::core::w!("VIctory-Cyb3r.SettingsMenuChanged").as_ptr(),
+            )
+        }
+    })
+}
 #[cfg(windows)]
 mod indirect;
 #[cfg(windows)]

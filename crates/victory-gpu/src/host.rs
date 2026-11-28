@@ -10397,7 +10397,7 @@ impl Host {
             crate::streamline::present_ends(presenting);
             showing.next("the frame meter");
             p.panel.frame(p.meter.line_due());
-            p.menu.frame();
+            p.menu.frame(p.hwnd);
             p.meter.frame(p.hwnd);
             showing.end();
             #[cfg(feature = "diagnostics")]
@@ -10489,7 +10489,7 @@ impl Host {
                 composer: None,
                 panel: panel::Panel::new(),
                 notice: panel::Notice::new(),
-                menu: menu::Menu::new(),
+                menu: menu::Menu::new(hwnd),
             })
         }
     }
