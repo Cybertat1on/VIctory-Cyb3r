@@ -15,6 +15,8 @@ This source export is based on [VIctory-NVIDIA .8](https://github.com/trustno1-c
   and the others foxhound's README names.
 - Everyone who sent pull requests to VIctory-NVIDIA before its move to
   foxhound. Those changes are credited in the upstream history.
+- [VIctory-NVIDIA #632](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/632)
+  for handling concurrent publication of a shader cache entry on Windows.
 - NVIDIA Streamline, DLSS and Reflex are NVIDIA's; they are loaded at run time
   from a folder you supply.
 - VIctory-NVIDIA credits the use of

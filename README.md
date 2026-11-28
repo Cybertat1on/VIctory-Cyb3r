@@ -75,7 +75,9 @@ Measured on a Ryzen 7 7800X3D, GeForce RTX 5060 Ti 16 GB (driver 621.40), 32 GB 
 | Gone Fishing, shoreline | 21.55 | 15.4 | 46.4 ms |
 | Company Cars, hotel | 25.95 | 19.4 | 38.6 ms |
 
-Each run sampled 24 reporting windows over 120 seconds with a warmed cache. P10 is the 10th percentile across those windows. The first warm-up took 23.4 minutes and built 5,048 of 5,055 pipelines in the startup library. Downtown traffic, chases, the full campaign and 60 FPS are still unverified.
+Each run sampled 24 reporting windows over 120 seconds with a warmed cache. P10 is the 10th percentile across those windows. The first warm-up took 23.4 minutes and built 5,048 of 5,055 pipelines in the startup library.
+
+A separate diagnostic walk reached Washington Beach on foot. Nine five-second samples outside the hotel ranged from 14.4 to 18.8 rendered FPS, with a median of 17.0 and no queued pipelines. That run included frame capture. Performance in downtown traffic, chases and the full campaign is still unverified.
 
 The tested DLSS profile targets GeForce RTX. The launcher can also start without Streamline on a GPU that meets the Direct3D 12 requirements. Performance on other GPUs and systems with less RAM has yet to be measured.
 
