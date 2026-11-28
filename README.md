@@ -62,7 +62,9 @@ For example, you can rebind the accelerator in **Vehicle** while keeping **W** f
 | **Tab** / **Q** | Weapon wheel / cover | **Tab** weapon wheel |
 | **Up arrow** / **V** | Phone / change camera | Phone / change camera |
 
-The bindings use the game's standard controller scheme, so the game shows Xbox button prompts. Use **Esc** to pause, **Enter** to confirm, **Backspace** to go back, and the arrow keys to navigate. **C** and **Z** mirror the trigger buttons. Click inside the game or press **F9** to capture the mouse. **F9** also releases it, and **Alt+Tab** releases it until the game regains focus.
+The bindings use the game's standard controller scheme, so the game shows Xbox button prompts. Use **Esc** to pause, **Enter** to confirm, **Backspace** to go back, and the arrow keys to navigate. **C** and **Z** mirror the trigger buttons. During play, click inside the game window or press **F9** to capture the mouse. Press **F9** again to release it.
+
+**F1** opens settings and frees the cursor. Closing settings restores capture if it is enabled and the game window has focus. **Alt+Tab** frees the cursor until you return to the game.
 
 **F** also switches the layout when you enter or leave a vehicle. Press **G** once to select the correct layout if a cutscene interrupts the switch, you cannot enter a vehicle, or a save loads in the driver's seat.
 
