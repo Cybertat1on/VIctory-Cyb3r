@@ -4,53 +4,51 @@
 
 ![VIctory-Cyb3r cover](docs/media/cover.png)
 
-VIctory-Cyb3r is a source-only Windows fork of the VIctory Xbox Series compatibility layer. It adds a keyboard and mouse layout and a launcher for the Series S profile with 1920×1080 output. The port is experimental.
+An experimental Windows fork of the VIctory Xbox Series compatibility layer, with a Full HD Series S profile, a local launcher, and remappable keyboard and mouse controls.
 
-## Requirements
-
-- Windows 11 x64 and PowerShell 7.
-- An AVX2-capable CPU and a Direct3D 12 GPU with Shader Model 6.6 and mesh shader support.
-- Rust and Cargo with the `x86_64-pc-windows-msvc` target, MSVC Build Tools and a Windows SDK. The checkout pins Rust 1.98.1 in [rust-toolchain.toml](rust-toolchain.toml).
-- Your own complete local Xbox Series game files, with `game_scarlett_master.exe` in the game directory.
-- A local copy of the BCPack format tables you are authorised to use. Keep the game files, tables and derived cache outside the checkout. [Asset policy](docs/asset-policy.md)
+[Install](#quick-start) · [Controls](#change-the-controls) · [Progress](#measured-progress) · [Test PC](#benchmark-system)
 
 ## Quick start
 
-1. Install [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows), [Rust via rustup](https://rust-lang.org/tools/install/) and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio) with **Desktop development with C++**.
-2. Clone this repository and open **`Cyb3r.cmd`**. Select your game folder and BCPack table file. To enable DLSS Quality, select the local [NVIDIA Streamline SDK](https://github.com/NVIDIA-RTX/Streamline) DLL directory.
-3. The launcher builds on first use and opens Full HD. On later runs, open **`Cyb3r.cmd`** again. Settings stay in `%LOCALAPPDATA%\VIctory-Cyb3r`.
+1. Install PowerShell 7, Rust via rustup, and Visual Studio Build Tools. In Build Tools, select **Desktop development with C++**, including MSVC and a Windows SDK. Install Git for Windows if the `git` command is unavailable. [PowerShell](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows) · [Rustup](https://rust-lang.org/tools/install/) · [Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio) · [Git](https://git-scm.com/install/windows)
+2. Clone the project and open `Cyb3r.cmd`.
 
-Run `Cyb3r.cmd setup` to change the saved paths. Run `Cyb3r.cmd warm` to warm the cache without starting the game. The manual command below rebuilds from source.
+   ```powershell
+   git clone https://github.com/Cybertat1on/VIctory-Cyb3r.git
+   cd VIctory-Cyb3r
+   .\Cyb3r.cmd
+   ```
+3. Select your game, BCPack table file, and optional NVIDIA Streamline folder. The launcher builds the client on first use, saves your choices, and starts the game. Open `Cyb3r.cmd` again on subsequent runs.
 
-## Manual launch
-
-```powershell
-cargo build --locked --profile diag -p victory --features 'diagnostics,blake3/pure'
-$game = Read-Host 'Game folder'
-$tables = Read-Host 'BCPack table file'
-$streamline = Read-Host 'NVIDIA Streamline folder (optional)'
-.\scripts\play-cyb3r.ps1 -GameDirectory $game -BCPackTables $tables -StreamlineDirectory $streamline
-```
-
-A fresh profile starts in Series S with 1920×1080 output, a 30 FPS cap and frame generation disabled. Fullscreen prefers a secondary 1920×1080 display when available. Changes saved in **F1** apply on the next start. The launcher records pipelines encountered in play for offline warm-up. [Launcher source](scripts/play-cyb3r.ps1)
-
-| Option | Effect |
+| What setup asks for | What to select |
 | --- | --- |
-| `-Windowed` | Start in a window. |
-| `-MouseSensitivity 1.25` | Set mouse look sensitivity. The default is `1.0`. |
-| `-NoMouse` | Use the original keyboard layout. |
-| `-NoArchiveCache` | Disable the Windows file cache for synchronous reads of local game archives. |
-| `-Profile city-test` | Keep saves and logs in a separate local profile. |
-| `-CacheDirectory` | Use a separate local shader and pipeline cache. |
-| `-WarmOnly` | Translate local shaders and compile recorded pipelines, then exit. |
+| Game | `game_scarlett_master.exe` from your complete local Xbox Series game files. In text mode, enter the folder containing that executable. |
+| BCPack tables | Your authorized local table file, exactly **77,982 bytes**. |
+| NVIDIA Streamline | Optional. Select a folder containing `sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`, and `nvngx_dlss.dll` to enable DLSS Quality. Choose **Cancel** to skip DLSS. |
 
-The warm-up resumes from completed work after an interruption. To add pipelines from other levels, visit those levels and warm the same cache again. Diagnostic logs stay under the selected local profile.
+The client requires Windows 11 x64, an AVX2-capable processor, and a Direct3D 12 GPU with Shader Model 6.6 and mesh shaders. Rustup reads the pinned Rust 1.98.1 toolchain from the checkout. Keep your game, BCPack tables, and Streamline files outside the checkout. [Pinned toolchain](rust-toolchain.toml) · [Asset policy](docs/asset-policy.md)
 
-## Controls
+| To… | Run |
+| --- | --- |
+| Start the game | `Cyb3r.cmd` |
+| Set up paths again after moving files | `Cyb3r.cmd setup en` or `Cyb3r.cmd setup ru` |
+| Warm the shader and recorded pipeline cache after setup | `Cyb3r.cmd warm` |
+| Change keyboard or mouse bindings | `Cyb3r-Controls.cmd` |
 
-Open **`Cyb3r-Controls.cmd`** to change on-foot and vehicle bindings. You can also run `Cyb3r.cmd controls`. Saved changes apply the next time you start the game. The editor can restore the default layout.
+Canceling either required file selection keeps the existing settings. For text prompts, run `pwsh -File .\scripts\start-cyb3r.ps1 -Setup`.
 
-The GTA V-style layout uses the game's standard controller scheme. In-game prompts show Xbox buttons. Click inside the game or press **F9** to capture the mouse. **F9** releases it. **Alt+Tab** releases it until the game regains focus.
+Your launcher settings are saved in `%LOCALAPPDATA%\VIctory-Cyb3r\launcher.json`. A fresh profile starts fullscreen at 1920×1080 with the Series S profile, a 30 FPS cap, and frame generation off. It prefers a secondary 1920×1080 display when available. Settings saved in the **F1** menu apply on the next launch.
+
+## Change the controls
+
+1. Open **`Cyb3r-Controls.cmd`**. The editor opens in Russian on a Russian Windows interface and in English otherwise. Run `Cyb3r.cmd controls en` or `Cyb3r.cmd controls ru` to choose a language explicitly.
+2. Select an action in **Common**, **On foot**, or **Vehicle**. Use **Replace selected**, **Add key**, or **Add mouse button** to change the binding. **Remove selected** clears a single binding and **Reset action** restores its defaults.
+3. Click **Save** and restart the game to apply your changes. Use **Reset profile** and save to restore all defaults.
+
+For example, you can rebind the accelerator in **Vehicle** while keeping **W** for walking in **On foot**. With the default profile, assignments are saved under `%LOCALAPPDATA%\VIctory-Cyb3r\profiles\stable\key-bindings.cfg`. **F1** and **F9** are reserved.
+
+<details>
+<summary>Default keyboard and mouse layout</summary>
 
 | Key | On foot | In a vehicle |
 | --- | --- | --- |
@@ -64,32 +62,77 @@ The GTA V-style layout uses the game's standard controller scheme. In-game promp
 | **Tab** / **Q** | Weapon wheel / cover | **Tab** weapon wheel |
 | **Up arrow** / **V** | Phone / change camera | Phone / change camera |
 
-Use **Esc** to pause, **Enter** to confirm, **Backspace** to go back and the arrow keys to navigate. **C** and **Z** also act as the on-foot triggers and as throttle and brake in a vehicle.
+The bindings use the game's standard controller scheme, so the game shows Xbox button prompts. Use **Esc** to pause, **Enter** to confirm, **Backspace** to go back, and the arrow keys to navigate. **C** and **Z** mirror the trigger buttons. Click inside the game or press **F9** to capture the mouse. **F9** also releases it, and **Alt+Tab** releases it until the game regains focus.
 
-**F** sends the enter or exit command and switches the layout. If a cutscene takes over, entry fails, or a save loads in the driver's seat, press **G** once to select the correct layout.
+**F** also switches the layout when you enter or leave a vehicle. Press **G** once to select the correct layout if a cutscene interrupts the switch, you cannot enter a vehicle, or a save loads in the driver's seat.
 
-## Performance
+</details>
 
-![Rendered FPS and frame time in two benchmark scenes](docs/media/frame-pacing.png)
+## Measured progress
 
-Measured on a Ryzen 7 7800X3D, GeForce RTX 5060 Ti 16 GB (driver 621.40), 32 GB DDR5-4800, a SATA SSD and Windows 11 Pro. The fullscreen build used the secondary 1920×1080 display, Series S, DLSS Quality at 1280×720 internal resolution, a 30 FPS cap and frame generation disabled.
+**Current stage — Full HD scene validation.** The launcher, cache warm-up, and remappable controls have been exercised on the test PC. The first performance milestone is sustained **30 rendered FPS** (a **33.3 ms** frame budget). Routes through the full campaign and repeatable stress tests for traffic, water, and cutscenes are still open.
 
-| Scene | Median rendered FPS | P10 rendered FPS | Median interval-mean frame time |
+![Rendered FPS, frame time, and the current validation stage](docs/media/frame-pacing.png)
+
+| Scene | Median rendered FPS | P10 rendered FPS | Median window mean |
 | --- | ---: | ---: | ---: |
 | Gone Fishing, shoreline | 21.55 | 15.4 | 46.4 ms |
 | Company Cars, hotel | 25.95 | 19.4 | 38.6 ms |
+| Prologue | 26.3 | 20.2 | — |
+| Feng Shui, road after loading | 18.85 | 17.27 | 53.05 ms |
 
-Each run sampled 24 reporting windows over 120 seconds with a warmed cache. P10 is the 10th percentile across those windows. The first warm-up took 23.4 minutes and built 5,048 of 5,055 pipelines in the startup library.
+P10 is the lower tenth percentile across timing windows. The shoreline and hotel each used 24 windows over 120 seconds with a warmed cache. The prologue used 51 windows over 260 seconds with an empty pipeline queue. Feng Shui is a short smoke test with four road windows and an empty pipeline queue. One menu transition was excluded. These are separate scene measurements.
 
-A separate diagnostic walk reached Washington Beach on foot. Nine five-second samples outside the hotel ranged from 14.4 to 18.8 rendered FPS, with a median of 17.0 and no queued pipelines. A two-minute night drive included traffic, stops and collisions. It reached a median of 14.1 rendered FPS and a P10 of 12.8. The pipeline queue peaked at two. Both tests included frame capture. Downtown routes, police chases and the full campaign are still unverified.
+- **Load time.** The Windows file cache for synchronous archive reads shortened the warmed Feng Shui load from **70.9 to 60.6 seconds (−14.4%)** in a same-save SATA A/B comparison. Both runs had an empty pipeline queue. [Upstream file I/O change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/941)
+- **Pipeline warm-up.** The initial 23.4-minute warm-up built 5,048 of 5,055 pipelines in the startup library. Queuing the prologue head blend-shape pipeline early made it ready 67.8 seconds before first use in a separate comparison. Faces were visible in the inspected shots. [Upstream face pipeline change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/703)
+- **City route.** A diagnostic walk at Washington Beach measured a 17.0 FPS median over nine five-second samples. A two-minute night drive returned 14.1 FPS median and 12.8 FPS P10. Both runs recorded frames. The Feng Shui smoke test showed visible hair and facial details, with black surfaces still visible on some roadside objects.
 
-The prologue head blend-shape pipeline is now queued at creation. In an isolated comparison on the same GPU, it was ready 67.8 seconds before the first bind. The control finished 74 ms after the bind. Faces were visible in the inspected frames of both runs. [Upstream change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/703)
+## Benchmark system
 
-With the normal launcher and warmed cache, the prologue measured 26.3 median rendered FPS and a P10 of 20.2 over 260 seconds. The pipeline queue stayed empty. The slowest reporting window was 12.8 FPS.
+Test system as of November 28, 2026. Latest tested stable build [`a745a3d`](https://github.com/Cybertat1on/VIctory-Cyb3r/commit/a745a3d).
 
-The launcher enables the Windows file cache for synchronous reads of game archives. On a Samsung 860 EVO SATA SSD, a warmed A/B test of the same Feng Shui save reached the first world timing sample in **70.9 → 60.6 seconds (14.4% less)** with an empty pipeline queue in both runs. The test measured loading time. [Upstream file I/O work](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/941)
+| Component | Test configuration |
+| --- | --- |
+| OS | Windows 11 Pro x64 26H2, build 26300.9974 |
+| CPU | AMD Ryzen 7 7800X3D, 8 cores / 16 threads |
+| Motherboard | ASUS TUF GAMING B650-PLUS Rev 1.xx, BIOS 3057 (2024-10-29) |
+| GPU | NVIDIA GeForce RTX 5060 Ti, 16 GB VRAM |
+| GPU driver | NVIDIA 621.40, Windows driver 32.0.16.2140 |
+| RAM | 32 GB ADATA/XPG, 2×16 GB AX5U6000C3016G-DTLABBK, running at DDR5-4800 |
+| SATA test drive | Samsung SSD 860 EVO 1 TB, firmware RVT04B6Q |
+| NVMe migration drive | ADATA LEGEND 960 1 TB, firmware A232W74H. Matched disk comparison pending. |
+| Game and profile | Xbox Series 1.0.2.1, Series S profile |
+| Render settings | 1280×720 internal, 1920×1080 fullscreen output on the secondary display, DLSS Quality preset K, 30 FPS cap, frame generation off |
+| Upscaling libraries | NVIDIA Streamline 2.14.16.0, DLSS DLL 310.9.16.0 |
 
-The tested DLSS profile targets GeForce RTX. The launcher can also start without Streamline on a GPU that meets the Direct3D 12 requirements. Performance on other GPUs and systems with less RAM has yet to be measured.
+The shoreline and hotel reference runs used build `1ae30e1`. The Feng Shui road check used `a745a3d`. The measured DLSS profile uses a GeForce RTX GPU. Other GPUs and RAM capacities still need profiling.
+
+## Advanced launch
+
+<details>
+<summary>Build from source and pass launch options</summary>
+
+```powershell
+cargo build --locked --profile diag -p victory --features 'diagnostics,blake3/pure'
+$game = Read-Host 'Game folder'
+$tables = Read-Host 'BCPack table file'
+$streamline = Read-Host 'NVIDIA Streamline folder (optional)'
+.\scripts\play-cyb3r.ps1 -GameDirectory $game -BCPackTables $tables -StreamlineDirectory $streamline
+```
+
+| Option | Effect |
+| --- | --- |
+| `-Windowed` | Start in a window. |
+| `-MouseSensitivity 1.25` | Set mouse look sensitivity. The default is `1.0`. |
+| `-NoMouse` | Use the original keyboard layout. |
+| `-NoArchiveCache` | Disable the Windows file cache for synchronous reads of local game archives. |
+| `-Profile city-test` | Keep saves, bindings, and logs in a separate local profile. |
+| `-CacheDirectory` | Use a separate local shader and pipeline cache. |
+| `-WarmOnly` | Translate local shaders and compile recorded pipelines, then exit. |
+
+The launcher records pipelines encountered in play. After visiting another scene, exit the game and warm the same cache again. If you used a custom `-CacheDirectory`, pass it again with `-WarmOnly` to `play-cyb3r.ps1`. Warm-up resumes from completed work after an interruption. [Launcher source](scripts/play-cyb3r.ps1)
+
+</details>
 
 ## Credits
 
