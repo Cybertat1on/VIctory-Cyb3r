@@ -5,7 +5,8 @@ param(
     [string]$Profile = 'stable',
     [string]$BindingsPath,
     [string]$DefaultsPath = (Join-Path $PSScriptRoot 'key-bindings.default.cfg'),
-    [switch]$ValidateOnly
+    [switch]$ValidateOnly,
+    [ValidateSet('auto', 'en', 'ru')][string]$Language = 'auto'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +16,13 @@ if (-not $BindingsPath) {
 $BindingsPath = [IO.Path]::GetFullPath($BindingsPath)
 $DefaultsPath = [IO.Path]::GetFullPath($DefaultsPath)
 $Utf8 = [Text.UTF8Encoding]::new($false, $true)
+
+$Russian = $Language -eq 'ru' -or ($Language -eq 'auto' -and $PSUICulture -like 'ru*')
+
+function Local([string]$RussianText, [string]$EnglishText) {
+    if ($Russian) { return $RussianText }
+    return $EnglishText
+}
 
 $GroupNames = @{ common = 'Общие'; foot = 'Пешком'; vehicle = 'Транспорт' }
 $Labels = @{
@@ -36,6 +44,28 @@ $Labels = @{
     'vehicle.headlights' = 'Фары'; 'vehicle.fire' = 'Огонь'
 }
 
+if (!$Russian) {
+    $GroupNames = @{ common = 'Common'; foot = 'On foot'; vehicle = 'Vehicle' }
+    $Labels = @{
+        'common.menu' = 'Pause'; 'common.confirm' = 'Confirm'; 'common.back' = 'Back'
+        'common.view' = 'Change view'; 'common.dpad_up' = 'D-pad up'; 'common.dpad_down' = 'D-pad down'
+        'common.dpad_left' = 'D-pad left'; 'common.dpad_right' = 'D-pad right'
+        'common.look_up' = 'Look up'; 'common.look_down' = 'Look down'; 'common.look_left' = 'Look left'
+        'common.look_right' = 'Look right'; 'common.drive_toggle' = 'Manually switch control mode'
+        'common.vehicle_intent' = 'Enter or exit and switch mode'
+        'foot.forward' = 'Forward'; 'foot.backward' = 'Backward'; 'foot.left' = 'Left'; 'foot.right' = 'Right'
+        'foot.sprint' = 'Sprint'; 'foot.stealth' = 'Stealth'; 'foot.character' = 'Switch character'; 'foot.jump' = 'Jump'
+        'foot.enter_exit' = 'Enter or exit'; 'foot.interact' = 'Interact'; 'foot.weapon_wheel' = 'Weapon wheel'
+        'foot.cover' = 'Cover'; 'foot.melee' = 'Melee'; 'foot.aim' = 'Aim'; 'foot.fire' = 'Fire'
+        'foot.look_behind' = 'Look behind'
+        'vehicle.accelerate' = 'Accelerate'; 'vehicle.brake_reverse' = 'Brake or reverse'; 'vehicle.steer_left' = 'Steer left'
+        'vehicle.steer_right' = 'Steer right'; 'vehicle.handbrake' = 'Handbrake'; 'vehicle.horn' = 'Horn'
+        'vehicle.enter_exit' = 'Enter or exit'; 'vehicle.weapon_wheel' = 'Weapon wheel'
+        'vehicle.look_behind' = 'Look behind'; 'vehicle.melee' = 'Melee'; 'vehicle.character' = 'Switch character'
+        'vehicle.headlights' = 'Headlights'; 'vehicle.fire' = 'Fire'
+    }
+}
+
 function Test-VirtualKey([int]$Key) {
     ($Key -in 1, 2, 4, 5, 6) -or
         ($Key -ge 8 -and $Key -le 254 -and $Key -notin 16, 17, 18, 112, 120)
@@ -52,11 +82,11 @@ function Read-Bindings([string]$Path, [System.Collections.IDictionary]$Allowed, 
         try {
             $pair = $line -split '=', 2
             if ($pair.Count -ne 2 -or $pair[0].Trim() -notmatch '^(common|foot|vehicle)\.[a-z][a-z_]*$') {
-                throw "Строка $lineNumber в $Path содержит некорректное назначение."
+                throw (Local "Строка $lineNumber в $Path содержит некорректное назначение." "Invalid binding on line $lineNumber in $Path.")
             }
             $id = $pair[0].Trim().ToLowerInvariant()
             if (($Allowed -and -not $Allowed.Contains($id)) -or $result.Contains($id)) {
-                throw "Строка $lineNumber в $Path содержит неизвестное или повторное действие $id."
+                throw (Local "Строка $lineNumber в $Path содержит неизвестное или повторное действие $id." "Unknown or duplicate action $id on line $lineNumber in $Path.")
             }
             $keys = [Collections.Generic.List[int]]::new()
             if ($pair[1].Trim()) {
@@ -65,7 +95,7 @@ function Read-Bindings([string]$Path, [System.Collections.IDictionary]$Allowed, 
                     if ($part.Trim() -cnotmatch '^[0-9]+$' -or
                         -not [int]::TryParse($part.Trim(), [ref]$key) -or
                         -not (Test-VirtualKey $key) -or $keys.Contains($key)) {
-                        throw "Строка $lineNumber в $Path содержит недопустимую или повторную клавишу. F1 и F9 зарезервированы."
+                        throw (Local "Строка $lineNumber в $Path содержит недопустимую или повторную клавишу. F1 и F9 зарезервированы." "Invalid or duplicate key on line $lineNumber in $Path. F1 and F9 are reserved.")
                     }
                     $keys.Add($key)
                 }
@@ -93,7 +123,7 @@ function Save-Bindings([System.Collections.IDictionary]$Bindings) {
         $keys = [int[]]$Bindings[$id]
         if (@($keys | Where-Object { -not (Test-VirtualKey $_) }).Count -or
             @($keys | Select-Object -Unique).Count -ne $keys.Count) {
-            throw "Некорректное назначение $id."
+            throw (Local "Некорректное назначение $id." "Invalid binding for $id.")
         }
         $records.Add("$id=$($keys -join ',')")
     }
@@ -109,7 +139,7 @@ function Save-Bindings([System.Collections.IDictionary]$Bindings) {
 }
 
 $Defaults = (Read-Bindings $DefaultsPath $null).Entries
-if ($Defaults.Count -eq 0) { throw "Файл исходных назначений пуст ($DefaultsPath)." }
+if ($Defaults.Count -eq 0) { throw (Local "Файл исходных назначений пуст ($DefaultsPath)." "The default bindings file is empty ($DefaultsPath).") }
 $script:Bindings = New-DefaultBindings
 $script:ReadError = $null
 if ([IO.File]::Exists($BindingsPath)) {
@@ -129,7 +159,7 @@ if ($ValidateOnly) {
 }
 
 if (-not $IsWindows -or [Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
-    throw 'Для редактора запустите PowerShell на Windows с параметром -STA.'
+    throw (Local 'Для редактора запустите PowerShell на Windows с параметром -STA.' 'Run PowerShell with -STA on Windows to open the editor.')
 }
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -154,6 +184,15 @@ $KeyNames = @{
     164 = 'Левый Alt'; 165 = 'Правый Alt'
 }
 
+if (!$Russian) {
+    $KeyNames = @{
+        1 = 'Left mouse'; 2 = 'Right mouse'; 4 = 'Middle mouse'; 5 = 'Mouse button 4'; 6 = 'Mouse button 5'
+        8 = 'Backspace'; 9 = 'Tab'; 13 = 'Enter'; 27 = 'Esc'; 32 = 'Space'
+        160 = 'Left Shift'; 161 = 'Right Shift'; 162 = 'Left Ctrl'; 163 = 'Right Ctrl'
+        164 = 'Left Alt'; 165 = 'Right Alt'
+    }
+}
+
 function Format-Key([int]$Key) {
     if ($KeyNames.ContainsKey($Key)) { return $KeyNames[$Key] }
     $name = [Enum]::GetName([System.Windows.Forms.Keys], $Key)
@@ -171,7 +210,7 @@ function New-Button([string]$Text) {
 function Get-KeyFromDialog {
     $dialog = [System.Windows.Forms.Form]::new()
     try {
-        $dialog.Text = 'Назначить клавишу'
+        $dialog.Text = (Local 'Назначить клавишу' 'Assign key')
         $dialog.StartPosition = 'CenterParent'
         $dialog.FormBorderStyle = 'FixedDialog'
         $dialog.MinimizeBox = $false
@@ -179,13 +218,13 @@ function Get-KeyFromDialog {
         $dialog.ShowInTaskbar = $false
         $dialog.ClientSize = [System.Drawing.Size]::new(380, 115)
         $hint = [System.Windows.Forms.Label]::new()
-        $hint.Text = 'Нажмите клавишу. F1 и F9 зарезервированы.'
+        $hint.Text = (Local 'Нажмите клавишу. F1 и F9 зарезервированы.' 'Press a key. F1 and F9 are reserved.')
         $hint.SetBounds(12, 12, 355, 22)
         $capture = [System.Windows.Forms.TextBox]::new()
         $capture.ReadOnly = $true
         $capture.ShortcutsEnabled = $false
         $capture.SetBounds(12, 39, 354, 24)
-        $cancel = New-Button 'Отмена'
+        $cancel = New-Button (Local 'Отмена' 'Cancel')
         $cancel.SetBounds(280, 76, 86, 24)
         $cancel.DialogResult = 'Cancel'
         $dialog.Controls.AddRange([System.Windows.Forms.Control[]]@($hint, $capture, $cancel))
@@ -206,7 +245,7 @@ function Get-KeyFromDialog {
                 $window.Tag = $key
                 $window.DialogResult = 'OK'
             } else {
-                $sender.Text = 'Эта клавиша недоступна.'
+                $sender.Text = (Local 'Эта клавиша недоступна.' 'This key is unavailable.')
             }
         })
         if ($dialog.ShowDialog($Form) -eq 'OK') { return [int]$dialog.Tag }
@@ -216,7 +255,7 @@ function Get-KeyFromDialog {
 }
 
 $Form = [System.Windows.Forms.Form]::new()
-$Form.Text = 'VIctory-Cyb3r — назначение клавиш'
+$Form.Text = (Local 'VIctory-Cyb3r — назначение клавиш' 'VIctory-Cyb3r — key bindings')
 $Form.StartPosition = 'CenterScreen'
 $Form.AutoScaleMode = 'Dpi'
 $Form.ClientSize = [System.Drawing.Size]::new(950, 650)
@@ -236,7 +275,7 @@ $Layout.RowCount = 4
 $Form.Controls.Add($Layout)
 
 $Header = [System.Windows.Forms.Label]::new()
-$Header.Text = "Профиль $Profile · изменения вступят в силу после перезапуска игры"
+$Header.Text = (Local "Профиль $Profile · изменения вступят в силу после перезапуска игры" "Profile $Profile. Changes apply after restarting the game.")
 $Header.Dock = 'Fill'
 $Header.TextAlign = 'MiddleLeft'
 $Layout.Controls.Add($Header, 0, 0)
@@ -259,9 +298,9 @@ $Grid.AllowUserToDeleteRows = $false
 $Grid.AllowUserToResizeRows = $false
 $Grid.RowHeadersVisible = $false
 $Grid.AutoSizeColumnsMode = 'Fill'
-[void]$Grid.Columns.Add('context', 'Режим')
-[void]$Grid.Columns.Add('action', 'Действие')
-[void]$Grid.Columns.Add('keys', 'Клавиши')
+[void]$Grid.Columns.Add('context', (Local 'Режим' 'Mode'))
+[void]$Grid.Columns.Add('action', (Local 'Действие' 'Action'))
+[void]$Grid.Columns.Add('keys', (Local 'Клавиши' 'Keys'))
 $Grid.Columns[0].FillWeight = 69
 $Grid.Columns[1].FillWeight = 174
 $Grid.Columns[2].FillWeight = 130
@@ -280,17 +319,17 @@ for ($row = 2; $row -lt 7; $row++) {
 }
 $Editor.Controls.Add($Details, 1, 0)
 $SelectedLabel = [System.Windows.Forms.Label]::new()
-$SelectedLabel.Text = 'Клавиши действия'
+$SelectedLabel.Text = (Local 'Клавиши действия' 'Keys for this action')
 $SelectedLabel.Dock = 'Fill'
 $Details.Controls.Add($SelectedLabel, 0, 0)
 $KeyList = [System.Windows.Forms.ListBox]::new()
 $KeyList.Dock = 'Fill'
 $Details.Controls.Add($KeyList, 0, 1)
-$AssignButton = New-Button 'Заменить выбранную'
-$AddButton = New-Button 'Добавить клавишу'
-$MouseButton = New-Button 'Добавить кнопку мыши'
-$RemoveButton = New-Button 'Убрать выбранную'
-$RestoreButton = New-Button 'Сбросить действие'
+$AssignButton = New-Button (Local 'Заменить выбранную' 'Replace selected')
+$AddButton = New-Button (Local 'Добавить клавишу' 'Add key')
+$MouseButton = New-Button (Local 'Добавить кнопку мыши' 'Add mouse button')
+$RemoveButton = New-Button (Local 'Убрать выбранную' 'Remove selected')
+$RestoreButton = New-Button (Local 'Сбросить действие' 'Reset action')
 $row = 2
 foreach ($button in @($AssignButton, $AddButton, $MouseButton, $RemoveButton, $RestoreButton)) {
     $button.Dock = 'Fill'
@@ -307,9 +346,9 @@ $Footer = [System.Windows.Forms.FlowLayoutPanel]::new()
 $Footer.Dock = 'Fill'
 $Footer.FlowDirection = 'RightToLeft'
 $Layout.Controls.Add($Footer, 0, 3)
-$CloseButton = New-Button 'Закрыть'
-$SaveButton = New-Button 'Сохранить'
-$ResetButton = New-Button 'Сбросить весь профиль'
+$CloseButton = New-Button (Local 'Закрыть' 'Close')
+$SaveButton = New-Button (Local 'Сохранить' 'Save')
+$ResetButton = New-Button (Local 'Сбросить весь профиль' 'Reset profile')
 foreach ($button in @($CloseButton, $SaveButton, $ResetButton)) {
     $button.Margin = [System.Windows.Forms.Padding]::new(5, 8, 5, 4)
     $Footer.Controls.Add($button)
@@ -352,7 +391,7 @@ function Set-ActionKeys([string]$Id, [int[]]$Keys) {
     $Rows[$Id].Cells[2].Value = Format-BindingKeys $Keys
     $script:Dirty = $true
     Sync-SelectedKeys
-    Show-Status 'Изменения ожидают сохранения.'
+    Show-Status (Local 'Изменения ожидают сохранения.' 'Unsaved changes.')
 }
 
 function Add-ActionKey([int]$Key, [bool]$Replace) {
@@ -362,7 +401,7 @@ function Add-ActionKey([int]$Key, [bool]$Replace) {
     $index = $KeyList.SelectedIndex
     if ($keys.Contains($Key)) {
         if ($Replace -and $index -ge 0 -and $keys[$index] -eq $Key) { return }
-        Show-Status 'Эта клавиша уже назначена данному действию.' $true
+        Show-Status (Local 'Эта клавиша уже назначена данному действию.' 'This key is already assigned to the action.') $true
         return
     }
     if ($Replace -and $index -ge 0) {
@@ -376,7 +415,7 @@ function Add-ActionKey([int]$Key, [bool]$Replace) {
         $otherContext = $other.Split('.')[0]
         if ($other -ne $id -and ($context -eq 'common' -or $otherContext -eq 'common' -or $otherContext -eq $context) -and
             $script:Bindings[$other] -contains $Key) {
-            Show-Status "Клавиша также назначена действию «$($Rows[$other].Cells[1].Value)»." $true
+            Show-Status (Local "Клавиша также назначена действию «$($Rows[$other].Cells[1].Value)»." "This key is also assigned to $($Rows[$other].Cells[1].Value).") $true
             break
         }
     }
@@ -409,17 +448,17 @@ $ResetButton.add_Click({
     foreach ($id in $Defaults.Keys) { $Rows[$id].Cells[2].Value = Format-BindingKeys $script:Bindings[$id] }
     Sync-SelectedKeys
     $script:Dirty = $true
-    Show-Status 'Исходные назначения восстановлены в редакторе. Нажмите «Сохранить».'
+    Show-Status (Local 'Исходные назначения восстановлены в редакторе. Нажмите «Сохранить».' 'Defaults restored in the editor. Select Save to apply them.')
 })
 $SaveButton.add_Click({
     if ($script:ReadError -and [System.Windows.Forms.MessageBox]::Show($Form,
-        'Текущий файл содержит ошибки. Заменить его показанными назначениями?',
-        'Замена профиля', 'YesNo', 'Warning') -ne 'Yes') { return }
+        (Local 'Текущий файл содержит ошибки. Заменить его показанными назначениями?' 'The current file contains errors. Replace it with the displayed bindings?'),
+        (Local 'Замена профиля' 'Replace profile'), 'YesNo', 'Warning') -ne 'Yes') { return }
     try {
         Save-Bindings $script:Bindings
         $script:Dirty = $false
         $script:ReadError = $null
-        Show-Status "Сохранено в $BindingsPath"
+        Show-Status (Local "Сохранено в $BindingsPath" "Saved to $BindingsPath")
     } catch {
         Show-Status $_.Exception.Message $true
     }
@@ -428,7 +467,7 @@ $CloseButton.add_Click({ $Form.Close() })
 $Form.add_FormClosing({
     param($sender, $eventArgs)
     if ($script:Dirty -and [System.Windows.Forms.MessageBox]::Show($Form,
-        'Закрыть редактор без сохранения изменений?', 'Несохранённые изменения', 'YesNo', 'Question') -ne 'Yes') {
+        (Local 'Закрыть редактор без сохранения изменений?' 'Close the editor without saving your changes?'), (Local 'Несохранённые изменения' 'Unsaved changes'), 'YesNo', 'Question') -ne 'Yes') {
         $eventArgs.Cancel = $true
     }
 })
