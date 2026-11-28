@@ -28,6 +28,8 @@ use crate::{HleExport, HleModule};
 // PS4 pads (DualShock 4) and rumble from FrancescoGelosoEterea/VIscosity (d8db7a0).
 #[cfg(any(windows, test))]
 mod playstation;
+#[cfg(any(windows, test))]
+mod bindings;
 #[cfg(windows)]
 pub(super) mod mouse;
 
@@ -100,29 +102,6 @@ const FALLBACK_BUTTONS: [(u8, u32); 14] = [
     (b'E', RIGHT_SHOULDER),
     (b'F', LEFT_STICK),
     (b'H', RIGHT_STICK),
-];
-
-#[cfg(any(windows, test))]
-const KEYBOARD_MOUSE_BUTTONS: &[(u8, u32)] = &[
-    (0x1B, MENU), // Esc
-    (0x0D, A),    // Enter
-    (0x08, B),    // Backspace
-    (0xA0, A),    // Left Shift
-    (0xA2, LEFT_STICK), // Left Ctrl
-    (b'X', X),
-    (b'R', B),
-    (b'Y', Y),
-    (b'F', Y),
-    (b'E', Y),
-    (0x26, UP), // arrows
-    (0x28, DOWN),
-    (0x25, LEFT),
-    (0x27, RIGHT),
-    (0x09, LEFT_SHOULDER), // Tab
-    (b'Q', RIGHT_SHOULDER),
-    (b'H', RIGHT_STICK),
-    (b'M', VIEW),
-    (b'V', VIEW),
 ];
 
 /// A gamepad reading: triggers 0 to 1, sticks -1 to 1 (up positive).
@@ -220,20 +199,6 @@ fn mapped_pad(keys: &[KeyState], buttons: &[(u8, u32)]) -> PadState {
         right_x: on(b'L') - on(b'J'),
         right_y: on(b'I') - on(b'K'),
     }
-}
-
-#[cfg(any(windows, test))]
-fn keyboard_mouse_pad(keys: &[KeyState], mouse: PadState, driving: bool) -> PadState {
-    let mut pad = mapped_pad(keys, KEYBOARD_MOUSE_BUTTONS);
-    if keys.iter().any(|key| key.virtual_key == 0x20) {
-        pad.buttons |= if driving { RIGHT_SHOULDER } else { X };
-    }
-    if driving {
-        pad.right_trigger = pad.right_trigger.max(pad.left_y.max(0.0));
-        pad.left_trigger = pad.left_trigger.max((-pad.left_y).max(0.0));
-        pad.left_y = 0.0;
-    }
-    merged(pad, mouse)
 }
 
 /// Two pads as one: buttons of both, and of each axis and trigger the one
@@ -1297,8 +1262,8 @@ mod host {
     pub(super) struct Host {
         empty_until: [Option<Instant>; PADS],
         mouse: MouseState,
-        driving: bool,
-        drive_key_held: bool,
+        drive_mode: bindings::DriveMode,
+        scripted_interaction: bool,
         /// The input snapshot for this poll and the HID connection owning each slot.
         pads: [Option<PadState>; PADS],
         hid_slots: [Option<u64>; PADS],
@@ -1364,9 +1329,11 @@ mod host {
         fn keys(&mut self) -> Vec<KeyState> {
             // The F1 settings menu takes the keyboard while it is shown.
             if victory_gpu::SETTINGS_MENU_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
+                self.scripted_interaction = false;
                 return Vec::new();
             }
             let mut down = scripted();
+            self.scripted_interaction = down.contains(&b'E');
             if focused() {
                 // Left/right modifier keys only, as devices report them; no
                 // mouse buttons (below 0x08).
@@ -1395,15 +1362,25 @@ mod host {
             if !super::mouse::pad_enabled() {
                 return fallback(keys);
             }
+            use bindings::Action;
+            let configured = bindings::active();
+            let (look, mouse) = super::mouse::pad_sample();
+            let input = bindings::Input { keys, mouse, scripted_interaction: self.scripted_interaction };
             let accepts_input =
                 focused() && !victory_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed);
-            let drive_key = accepts_input && keys.iter().any(|key| key.virtual_key == b'G');
-            if drive_key && !self.drive_key_held {
-                self.driving = !self.driving;
-                tracing::info!(driving = self.driving, "keyboard driving layout changed");
+            let was_driving = self.drive_mode.driving;
+            let manual = configured.held(Action::DriveToggle, &input);
+            let intent = self.drive_mode.update(
+                accepts_input,
+                configured.held(Action::VehicleIntent, &input),
+                manual,
+                configured.held(Action::Menu, &input),
+                configured.held(Action::Back, &input),
+            );
+            if was_driving != self.drive_mode.driving {
+                tracing::info!(driving = self.drive_mode.driving, manual, "keyboard driving layout changed");
             }
-            self.drive_key_held = drive_key || !accepts_input;
-            keyboard_mouse_pad(keys, super::mouse::pad_sample(), self.driving)
+            configured.pad(&input, look, self.drive_mode.driving, intent)
         }
 
         fn rumble(&mut self, slot: usize, low: u16, high: u16) {
@@ -1856,30 +1833,6 @@ mod tests {
         let rest = current(hub, GAMEPAD_KIND, FALLBACK).unwrap();
         assert_eq!(pad(rest), PadState::default());
         release(rest);
-    }
-
-    #[test]
-    fn keyboard_mouse_layout_preserves_confirm_and_maps_driving_controls() {
-        let keys = |values: &[u8]| -> Vec<KeyState> {
-            values
-                .iter()
-                .map(|&virtual_key| KeyState { virtual_key, ..Default::default() })
-                .collect()
-        };
-        let mouse = PadState { right_x: 0.5, left_trigger: 1.0, ..Default::default() };
-        let walking = keyboard_mouse_pad(&keys(&[b'W', 0x20, 0xA0, 0xA2, b'E', b'R']), mouse, false);
-        assert_eq!(walking.buttons, A | B | X | LEFT_STICK | Y);
-        assert_eq!(walking.left_y, 1.0);
-        assert_eq!(walking.right_x, 0.5);
-        assert_eq!(walking.left_trigger, 1.0);
-
-        let accelerate = keyboard_mouse_pad(&keys(&[b'W', b'A', 0x20, 0x0D]), PadState::default(), true);
-        assert_eq!(accelerate.buttons, A | RIGHT_SHOULDER);
-        assert_eq!((accelerate.left_x, accelerate.left_y), (-1.0, 0.0));
-        assert_eq!((accelerate.left_trigger, accelerate.right_trigger), (0.0, 1.0));
-        let brake = keyboard_mouse_pad(&keys(b"SD"), PadState::default(), true);
-        assert_eq!((brake.left_x, brake.left_y), (1.0, 0.0));
-        assert_eq!((brake.left_trigger, brake.right_trigger), (1.0, 0.0));
     }
 
     #[test]

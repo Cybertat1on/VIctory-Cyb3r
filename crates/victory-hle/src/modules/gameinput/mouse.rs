@@ -10,7 +10,7 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_F9, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    GetAsyncKeyState, VK_F9, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows_sys::Win32::UI::Input::{
     GetRawInputData, GetRegisteredRawInputDevices, MOUSE_MOVE_ABSOLUTE, RAWINPUT, RAWINPUTDEVICE,
@@ -19,7 +19,7 @@ use windows_sys::Win32::UI::Input::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{self as wm, GetForegroundWindow, RIM_INPUT};
 
-use super::{PadState, RIGHT_STICK, lock};
+use super::{PadState, lock};
 
 // HID Generic Desktop page, Mouse usage.
 const USAGE_PAGE: u16 = 1;
@@ -358,21 +358,21 @@ pub(in crate::modules) fn receive(window: HWND, wparam: WPARAM, lparam: LPARAM) 
     }
 }
 
-pub(super) fn pad_sample() -> PadState {
+pub(super) fn pad_sample() -> (PadState, u8) {
     let mut capture = lock(&CAPTURE);
     if capture.clip.is_none() {
-        return PadState::default();
+        return (PadState::default(), 0);
     }
     if settings_menu_open() {
         capture.look = Look::default();
         // A click held through dismissal must be released before it can fire.
         capture.suppress_left = true;
-        return PadState::default();
+        return (PadState::default(), 0);
     }
     // SAFETY: query focus and physical buttons, without altering their state.
     let down = |button| unsafe { GetAsyncKeyState(i32::from(button)) } < 0;
     if unsafe { GetForegroundWindow() } as usize != capture.window {
-        return PadState::default();
+        return (PadState::default(), 0);
     }
     let left = down(VK_LBUTTON);
     if !left {
@@ -389,14 +389,11 @@ pub(super) fn pad_sample() -> PadState {
             tracing::info!("captured mouse movement reached the virtual right stick")
         });
     }
-    PadState {
-        right_x,
-        right_y,
-        right_trigger: u8::from(left && !capture.suppress_left).into(),
-        left_trigger: u8::from(down(VK_RBUTTON)).into(),
-        buttons: if down(VK_MBUTTON) { RIGHT_STICK } else { 0 },
-        ..PadState::default()
+    let mut buttons = u8::from(left && !capture.suppress_left) << VK_LBUTTON;
+    for button in [VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2] {
+        buttons |= u8::from(down(button)) << button;
     }
+    (PadState { right_x, right_y, ..PadState::default() }, buttons)
 }
 
 #[cfg(test)]

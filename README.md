@@ -47,22 +47,25 @@ The warm-up resumes from completed work after an interruption. To add pipelines 
 
 ## Controls
 
-Click inside the game or press **F9** to capture the mouse. **F9** releases it. **Alt+Tab** releases it temporarily and returning to the game restores capture while it is enabled. The game shows Xbox controller prompts, so the table lists the corresponding buttons.
+Open **`Cyb3r-Controls.cmd`** to change on-foot and vehicle bindings. You can also run `Cyb3r.cmd controls`. Saved changes apply the next time you start the game. The editor can restore the default layout.
 
-| Key or input | Action or Xbox control |
-| --- | --- |
-| **W A S D** | Move with the left stick. |
-| **Mouse** or **I J K L** | Look with the right stick. |
-| **Left mouse** or **C** / **Right mouse** or **Z** | Right trigger (RT) / left trigger (LT). |
-| **Middle mouse** or **H** / **Left Ctrl** | Right stick click (R3) / left stick click (L3). |
-| **Enter** or **Left Shift** | A. Use Enter to confirm in menus. |
-| **Backspace** or **R** | B. Use Backspace to go back in menus. |
-| **E**, **F** or **Y** | Y. |
-| **Space** or **X** | X. Space maps to RB in driving mode. |
-| **Tab** / **Q** | Left bumper (LB) / right bumper (RB). |
-| **Arrow keys** | D-pad. |
-| **Esc** / **M** or **V** | Menu / View. |
-| **G** | Toggle driving mode. In this mode **W** is RT, **S** is LT and **A D** steer with the left stick. Press **G** again when you get out. |
+The GTA V-style layout uses the game's standard controller scheme. In-game prompts show Xbox buttons. Click inside the game or press **F9** to capture the mouse. **F9** releases it. **Alt+Tab** releases it until the game regains focus.
+
+| Key | On foot | In a vehicle |
+| --- | --- | --- |
+| **W A S D** | Move | **W** accelerate, **S** brake and reverse, **A D** steer |
+| **Mouse** or **I J K L** | Camera | Camera |
+| **F** | Enter vehicle | Exit vehicle |
+| **Space** | Jump | Handbrake |
+| **Left Shift** / **Left Ctrl** | Sprint / stealth | |
+| **Left mouse** / **right mouse** | Fire / aim | Fire from vehicle |
+| **E** | Interact | Horn |
+| **Tab** / **Q** | Weapon wheel / cover | **Tab** weapon wheel |
+| **Up arrow** / **V** | Phone / change camera | Phone / change camera |
+
+Use **Esc** to pause, **Enter** to confirm, **Backspace** to go back and the arrow keys to navigate. **C** and **Z** also act as the on-foot triggers and as throttle and brake in a vehicle.
+
+**F** sends the enter or exit command and switches the layout. If a cutscene takes over, entry fails, or a save loads in the driver's seat, press **G** once to select the correct layout.
 
 ## Performance
 

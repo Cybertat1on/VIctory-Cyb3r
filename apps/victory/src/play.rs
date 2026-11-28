@@ -122,6 +122,7 @@ const KEPT: &[&str] = &[
     "VICTORY_FIDELITYFX_DIR",
     "VICTORY_BCPACK_TABLES",
     "VICTORY_HOME",
+    "VICTORY_KEY_BINDINGS",
     "VICTORY_LOG",
 ];
 
