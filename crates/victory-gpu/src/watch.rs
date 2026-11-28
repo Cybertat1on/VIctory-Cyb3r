@@ -3968,10 +3968,15 @@ mod tests {
                 std::ptr::null(),
             );
             assert!(!section.is_null());
+            // Another test can free an address before its remapping clears
+            // the old guard state. Map here after that remapping has ended.
+            let _changing = title_memory_remapping();
             let one = MapViewOfFile(section, FILE_MAP_WRITE, 0, 0, bytes).Value as usize;
             let two = MapViewOfFile(section, FILE_MAP_WRITE, 0, 0, bytes).Value as usize;
             assert_ne!(one, 0);
             assert_ne!(two, 0);
+            title_memory_remapped(one, bytes);
+            title_memory_remapped(two, bytes);
             crate::inplace::title_memory_view(one, bytes, section as usize, 0);
             crate::inplace::title_memory_view(two, bytes, section as usize, 0);
             (section as usize, one, two)
