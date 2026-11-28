@@ -78,12 +78,13 @@ The bindings use the game's standard controller scheme, so the game shows Xbox b
 | --- | ---: | ---: | ---: |
 | Gone Fishing, shoreline | 21.55 | 15.4 | 46.4 ms |
 | Company Cars, hotel | 25.95 | 19.4 | 38.6 ms |
-| Prologue | 26.3 | 20.2 | — |
-| Feng Shui, road after loading | 18.85 | 17.27 | 53.05 ms |
+| Prologue | 26.3 | 20.2 | 38.0 ms |
+| Feng Shui, road after loading | 18.85 | — | 53.05 ms |
 
 P10 is the lower tenth percentile across timing windows. The shoreline and hotel each used 24 windows over 120 seconds with a warmed cache. The prologue used 51 windows over 260 seconds with an empty pipeline queue. Feng Shui is a short smoke test with four road windows and an empty pipeline queue. One menu transition was excluded. These are separate scene measurements.
 
 - **Load time.** The Windows file cache for synchronous archive reads shortened the warmed Feng Shui load from **70.9 to 60.6 seconds (−14.4%)** in a same-save SATA A/B comparison. Both runs had an empty pipeline queue. [Upstream file I/O change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/941)
+- **SATA → NVMe.** One paired Feng Shui run using the same executable, save and cache seed reached the first world sample in 67.34 → 63.19 seconds (−6.2%). Peak queued PSOs differed (155 on SATA, 59 on NVMe). The six later road windows measured medians of 20.45 → 20.75 rendered FPS and 49.0 → 48.3 ms. A repeat with both queues empty is needed to measure the effect on frame rate.
 - **Pipeline warm-up.** The initial 23.4-minute warm-up built 5,048 of 5,055 pipelines in the startup library. Queuing the prologue head blend-shape pipeline early made it ready 67.8 seconds before first use in a separate comparison. Faces were visible in the inspected shots. [Upstream face pipeline change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/703)
 - **City route.** A diagnostic walk at Washington Beach measured a 17.0 FPS median over nine five-second samples. A two-minute night drive returned 14.1 FPS median and 12.8 FPS P10. Both runs recorded frames. The Feng Shui smoke test showed visible hair and facial details, with black surfaces still visible on some roadside objects.
 
@@ -100,7 +101,7 @@ Test system as of November 28, 2026. Latest tested stable build [`a745a3d`](http
 | GPU driver | NVIDIA 621.40, Windows driver 32.0.16.2140 |
 | RAM | 32 GB ADATA/XPG, 2×16 GB AX5U6000C3016G-DTLABBK, running at DDR5-4800 |
 | SATA test drive | Samsung SSD 860 EVO 1 TB, firmware RVT04B6Q |
-| NVMe migration drive | ADATA LEGEND 960 1 TB, firmware A232W74H. Matched disk comparison pending. |
+| Current game drive | ADATA LEGEND 960 1 TB NVMe, firmware A232W74H |
 | Game and profile | Xbox Series 1.0.2.1, Series S profile |
 | Render settings | 1280×720 internal, 1920×1080 fullscreen output on the secondary display, DLSS Quality preset K, 30 FPS cap, frame generation off |
 | Upscaling libraries | NVIDIA Streamline 2.14.16.0, DLSS DLL 310.9.16.0 |
