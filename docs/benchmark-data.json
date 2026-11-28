@@ -105,6 +105,18 @@
       "after_seconds": 60.63,
       "note_en": "Feng Shui · SATA · same save and warmed PSOs",
       "note_ru": "«Фэншуй» · SATA · тот же сейв и прогретые PSO"
+    },
+    {
+      "id": "sata-nvme",
+      "en": "Loading · SATA → ADATA LEGEND 960 NVMe",
+      "ru": "Загрузка · SATA → ADATA LEGEND 960 NVMe",
+      "before_seconds": 67.34,
+      "after_seconds": 63.19,
+      "peak_pending_pso_before": 155,
+      "peak_pending_pso_after": 59,
+      "pairs": 1,
+      "note_en": "Feng Shui · 1 pair · peak queued PSOs 155 → 59",
+      "note_ru": "«Фэншуй» · 1 пара · пик очереди PSO 155 → 59"
     }
   ]
 }

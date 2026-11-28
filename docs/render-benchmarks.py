@@ -279,6 +279,14 @@ def render(data, language):
     outcome_cards(fig, data, language, words)
     label(fig, 0.048, 0.074, words["method"], 10, MUTED)
     label(fig, 0.048, 0.050, words["coverage"], 10, MUTED)
+    if len(data["loading"]) == 2:
+        warmup = data["warmup"]
+        summary = (
+            f"{words['warmup']} · {grouping(warmup['compiled'], language)} / "
+            f"{grouping(warmup['selected'], language)} PSO · "
+            f"{number(warmup['minutes'], language)} {words['warm_duration']}"
+        )
+        label(fig, 0.048, 0.026, summary, 10, MUTED)
     name = "frame-pacing.png" if language == "en" else "frame-pacing.ru.png"
     fig.savefig(DOCS / "media" / name, dpi=150, facecolor=BACKGROUND)
     plt.close(fig)
