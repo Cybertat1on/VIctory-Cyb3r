@@ -4,7 +4,7 @@
 
 ![VIctory-Cyb3r cover](docs/media/cover.png)
 
-VIctory-Cyb3r is a source-only Windows build of the VIctory Xbox Series compatibility layer. It adds a keyboard and mouse layout and a launcher for Series S with 1920×1080 output.
+VIctory-Cyb3r is a source-only Windows fork of the VIctory Xbox Series compatibility layer. It adds a keyboard and mouse layout and a launcher for the Series S profile with 1920×1080 output. The port is experimental.
 
 ## Requirements
 
@@ -25,14 +25,14 @@ Run `Cyb3r.cmd setup` to change the saved paths. Run `Cyb3r.cmd warm` to warm th
 ## Manual launch
 
 ```powershell
-cargo build --locked --profile diag -p victory --features diagnostics
+cargo build --locked --profile diag -p victory --features 'diagnostics,blake3/pure'
 $game = Read-Host 'Game folder'
 $tables = Read-Host 'BCPack table file'
 $streamline = Read-Host 'NVIDIA Streamline folder (optional)'
 .\scripts\play-cyb3r.ps1 -GameDirectory $game -BCPackTables $tables -StreamlineDirectory $streamline
 ```
 
-The launcher selects Series S, 1920×1080 output and a 30 FPS cap. Frame generation starts disabled. It records the pipelines encountered in play for offline warm-up. [Launcher source](scripts/play-cyb3r.ps1)
+A fresh profile starts in Series S with 1920×1080 output, a 30 FPS cap and frame generation disabled. Fullscreen prefers a secondary 1920×1080 display when available. Changes saved in **F1** apply on the next start. The launcher records pipelines encountered in play for offline warm-up. [Launcher source](scripts/play-cyb3r.ps1)
 
 | Option | Effect |
 | --- | --- |
@@ -66,7 +66,18 @@ Click inside the game or press **F9** to capture the mouse. **F9** releases it. 
 
 ## Performance
 
-Measurements pending.
+![Rendered FPS and frame time in two benchmark scenes](docs/media/frame-pacing.png)
+
+Measured on a Ryzen 7 7800X3D, GeForce RTX 5060 Ti 16 GB (driver 621.40), 32 GB DDR5-4800, a SATA SSD and Windows 11 Pro. The fullscreen build used the secondary 1920×1080 display, Series S, DLSS Quality at 1280×720 internal resolution, a 30 FPS cap and frame generation disabled.
+
+| Scene | Median rendered FPS | P10 rendered FPS | Median interval-mean frame time |
+| --- | ---: | ---: | ---: |
+| Gone Fishing, shoreline | 21.55 | 15.4 | 46.4 ms |
+| Company Cars, hotel | 25.95 | 19.4 | 38.6 ms |
+
+Each run sampled 24 reporting windows over 120 seconds with a warmed cache. P10 is the 10th percentile across those windows. The first warm-up took 23.4 minutes and built 5,048 of 5,055 pipelines in the startup library. Downtown traffic, chases, the full campaign and 60 FPS are still unverified.
+
+The tested DLSS profile targets GeForce RTX. The launcher can also start without Streamline on a GPU that meets the Direct3D 12 requirements. Performance on other GPUs and systems with less RAM has yet to be measured.
 
 ## Credits
 

@@ -114,7 +114,7 @@ try {
                 $compiler -notmatch '(?m)^host: x86_64-pc-windows-msvc\s*$') {
                 throw "Use pinned Rust $pinned with the x86_64-pc-windows-msvc toolchain from rustup."
             }
-            & $cargo.Source build --locked --profile diag -p victory --features diagnostics
+            & $cargo.Source build --locked --profile diag -p victory --features 'diagnostics,blake3/pure'
             $buildCode = $LASTEXITCODE
             if ($buildCode -ne 0) {
                 Write-Error "Cargo build failed with exit code $buildCode." -ErrorAction Continue

@@ -2,6 +2,13 @@
 //! converted from FFmpeg's `libavcodec/wmaprodata.h` (LGPL-2.1-or-later,
 //! used here under GPL-3.0-or-later as that licence allows). Pairs are
 //! (symbol, code length) in canonical code order.
+//!
+//! Copyright notices from the FFmpeg reference tables.
+//! Copyright (c) 2007 Baptiste Coudurier, Benjamin Larsson, Ulion
+//! Copyright (c) 2008 - 2009 Sascha Sommer
+//!
+//! FFmpeg 8.0 reference for these notices
+//! <https://github.com/FFmpeg/FFmpeg/blob/140fd653aed8cad774f991ba083e2d01e86420c7/libavcodec/wmaprodata.h>.
 
 pub(super) const CRITICAL_FREQ: [u16; 28] = [
     100, 200, 300, 400, 510, 630, 770, 920,

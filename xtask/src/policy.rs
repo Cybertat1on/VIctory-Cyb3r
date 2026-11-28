@@ -37,11 +37,17 @@ const ALLOWED_TEXT_PATHS: &[&str] = &[
     "scripts/faultbook.py",
 ];
 
-// Reviewed original documentation artwork, bound to exact content.
-const ALLOWED_DOC_IMAGES: &[(&str, &str)] = &[(
-    "docs/media/cover.png",
-    "799b01f7fa8e8b99d13953c5d20c15bc0abbf8396c1da161e3b34e3abc89bb68",
-)];
+// Reviewed documentation images, bound to exact content.
+const ALLOWED_DOC_IMAGES: &[(&str, &str)] = &[
+    (
+        "docs/media/cover.png",
+        "799b01f7fa8e8b99d13953c5d20c15bc0abbf8396c1da161e3b34e3abc89bb68",
+    ),
+    (
+        "docs/media/frame-pacing.png",
+        "a09602e7c2aea8d34560990a4e426e23303c1df8b387904bf0407d5a329ab04a",
+    ),
+];
 
 /// Signatures of formats that must never be committed.
 const FORBIDDEN_MAGIC: &[(&[u8], &str)] = &[

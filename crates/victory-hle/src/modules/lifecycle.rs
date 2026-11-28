@@ -14,7 +14,10 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+use windows_sys::Win32::Graphics::Gdi::{
+    ClientToScreen, DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplayMonitors, EnumDisplaySettingsW,
+    GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
 use windows_sys::Win32::UI::WindowsAndMessaging::{self as wm, HMENU};
 use windows_sys::core::{PCSTR, PCWSTR, w};
@@ -104,21 +107,95 @@ pub(super) fn enabled(name: &str) -> bool {
     std::env::var_os(name).is_some_and(|v| v == "1")
 }
 
+fn full_hd_secondary_bounds(info: &MONITORINFO, physical_size: (u32, u32)) -> Option<RECT> {
+    let bounds = info.rcMonitor;
+    (info.dwFlags & wm::MONITORINFOF_PRIMARY == 0
+        && physical_size == (1920, 1080)
+        && bounds.right > bounds.left
+        && bounds.bottom > bounds.top)
+        .then_some(bounds)
+}
+
+fn full_hd_secondary_monitor() -> Option<RECT> {
+    unsafe extern "system" fn each(
+        monitor: HMONITOR,
+        _: HDC,
+        _: *mut RECT,
+        data: LPARAM,
+    ) -> windows_sys::core::BOOL {
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        // SAFETY: the callback supplies a live monitor handle and info is sized for its type.
+        if unsafe { GetMonitorInfoW(monitor, (&raw mut info).cast::<MONITORINFO>()) } == 0 {
+            return 1;
+        }
+        let mut mode = DEVMODEW {
+            dmSize: size_of::<DEVMODEW>() as u16,
+            ..Default::default()
+        };
+        // This reports physical pixels regardless of DPI. Placement still uses the monitor's
+        // virtual-screen rectangle, which preserves scaling and signed desktop coordinates.
+        // SAFETY: GetMonitorInfoW stored a terminated device name and mode is correctly sized.
+        if unsafe { EnumDisplaySettingsW(info.szDevice.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode) }
+            == 0
+        {
+            return 1;
+        }
+        let Some(bounds) =
+            full_hd_secondary_bounds(&info.monitorInfo, (mode.dmPelsWidth, mode.dmPelsHeight))
+        else {
+            return 1;
+        };
+        // SAFETY: data points to the writable Option<RECT> passed to EnumDisplayMonitors.
+        unsafe { *(data as *mut Option<RECT>) = Some(bounds) };
+        0 // Stop after the first matching display.
+    }
+
+    let mut selected: Option<RECT> = None;
+    // SAFETY: enumeration is synchronous and selected outlives all callbacks.
+    unsafe {
+        EnumDisplayMonitors(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            Some(each),
+            (&raw mut selected) as LPARAM,
+        );
+    }
+    selected
+}
+
 fn fullscreen(hwnd: HWND) {
     if !enabled("VICTORY_FULLSCREEN") {
         return;
     }
+    let requested = std::env::var("VICTORY_FULLSCREEN_RES")
+        .ok()
+        .as_deref()
+        .and_then(parse_window_limit);
+    let monitor = if requested == Some((1920, 1080)) {
+        full_hd_secondary_monitor()
+    } else {
+        None
+    };
     // SAFETY: this thread owns the newly created top-level window.
     unsafe {
-        let (width, height) = std::env::var("VICTORY_FULLSCREEN_RES")
-            .ok().as_deref().and_then(parse_window_limit)
-            .unwrap_or_else(|| (wm::GetSystemMetrics(wm::SM_CXSCREEN), wm::GetSystemMetrics(wm::SM_CYSCREEN)));
+        let (x, y, width, height) = if let Some(bounds) = monitor {
+            (bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top)
+        } else {
+            let (width, height) = requested.unwrap_or_else(|| {
+                (wm::GetSystemMetrics(wm::SM_CXSCREEN), wm::GetSystemMetrics(wm::SM_CYSCREEN))
+            });
+            (0, 0, width, height)
+        };
         let style = wm::GetWindowLongW(hwnd, wm::GWL_STYLE) as u32;
         let ex = wm::GetWindowLongW(hwnd, wm::GWL_EXSTYLE) as u32;
         wm::SetWindowLongW(hwnd, wm::GWL_STYLE, ((style & !wm::WS_OVERLAPPEDWINDOW) | wm::WS_POPUP) as i32);
         wm::SetWindowLongW(hwnd, wm::GWL_EXSTYLE, (ex & !(wm::WS_EX_CLIENTEDGE | wm::WS_EX_WINDOWEDGE | wm::WS_EX_DLGMODALFRAME | wm::WS_EX_STATICEDGE)) as i32);
-        wm::SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, width, height,
+        let placed = wm::SetWindowPos(hwnd, std::ptr::null_mut(), x, y, width, height,
             wm::SWP_FRAMECHANGED | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+        if placed != 0 && monitor.is_some() {
+            tracing::info!(width, height, "fullscreen window placed on the secondary Full HD display");
+        }
     }
 }
 
@@ -564,6 +641,19 @@ pub(crate) fn module() -> HleModule {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_hd_secondary_uses_its_virtual_bounds_even_with_scaling() {
+        let mut info = MONITORINFO {
+            rcMonitor: RECT { left: -1536, top: -160, right: 0, bottom: 704 },
+            ..Default::default()
+        };
+        let bounds = full_hd_secondary_bounds(&info, (1920, 1080)).unwrap();
+        assert_eq!((bounds.left, bounds.top, bounds.right, bounds.bottom), (-1536, -160, 0, 704));
+        assert!(full_hd_secondary_bounds(&info, (2560, 1440)).is_none());
+        info.dwFlags = wm::MONITORINFOF_PRIMARY;
+        assert!(full_hd_secondary_bounds(&info, (1920, 1080)).is_none());
+    }
 
     #[test]
     fn mouse_reference_handles_focus_reset_and_warp() {
