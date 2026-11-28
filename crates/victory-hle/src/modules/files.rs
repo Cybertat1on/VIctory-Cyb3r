@@ -19,7 +19,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
 use windows_sys::Win32::Globalization::{CP_ACP, MultiByteToWideChar};
-use windows_sys::Win32::Storage::FileSystem::GetLogicalDrives;
+use windows_sys::Win32::Storage::FileSystem::{CREATEFILE2_EXTENDED_PARAMETERS, GetLogicalDrives};
 
 use crate::{HleExport, HleModule, hle_export};
 
@@ -260,6 +260,105 @@ type File = *mut c_void;
 
 // kernel32 and its file API sets.
 
+// The Windows file-cache experiment comes from aidanthehorrible's NVIDIA fork:
+// https://github.com/trustno1-coder/VIctory-NVIDIA/pull/941
+mod archive_io {
+    use std::sync::{Once, OnceLock};
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GetLastError, SetLastError};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_DELETE_ON_CLOSE, FILE_FLAG_NO_BUFFERING, FILE_FLAG_OPEN_REPARSE_POINT,
+        FILE_FLAG_OVERLAPPED, FILE_FLAG_RANDOM_ACCESS, FILE_FLAG_WRITE_THROUGH, FILE_GENERIC_READ, FILE_READ_DATA,
+        OPEN_EXISTING,
+    };
+
+    /// A translated title archive, opened with explicit read-only access.
+    fn archive_read(path: Option<&[u16]>, access: u32, disposition: u32) -> bool {
+        let allowed = GENERIC_READ | FILE_GENERIC_READ;
+        if disposition != OPEN_EXISTING
+            || access & !allowed != 0
+            || access & (GENERIC_READ | FILE_READ_DATA) == 0
+        {
+            return false;
+        }
+        let Some([.., dot, r, p, f, 0]) = path else {
+            return false;
+        };
+        [*dot, *r, *p, *f]
+            .into_iter()
+            .zip(*b".rpf")
+            .all(|(wide, ascii)| u8::try_from(wide).is_ok_and(|byte| byte.eq_ignore_ascii_case(&ascii)))
+    }
+
+    pub(super) fn selected(path: Option<&[u16]>, access: u32, disposition: u32) -> bool {
+        static ON: OnceLock<bool> = OnceLock::new();
+        archive_read(path, access, disposition)
+            && *ON.get_or_init(|| std::env::var_os("VICTORY_FILE_BUFFERED").is_some_and(|value| value == "1"))
+    }
+
+    fn cached(flags: u32) -> u32 {
+        // ReadFileScatter requires an overlapped, unbuffered handle.
+        let keep = FILE_FLAG_OVERLAPPED
+            | FILE_FLAG_DELETE_ON_CLOSE
+            | FILE_FLAG_WRITE_THROUGH
+            | FILE_FLAG_BACKUP_SEMANTICS
+            | FILE_FLAG_OPEN_REPARSE_POINT;
+        if flags & FILE_FLAG_NO_BUFFERING == 0 || flags & keep != 0 {
+            return flags;
+        }
+        flags & !(FILE_FLAG_NO_BUFFERING | FILE_FLAG_RANDOM_ACCESS)
+    }
+
+    pub(super) fn flags(flags: u32) -> u32 {
+        let sent = cached(flags);
+        if sent != flags {
+            static ONCE: Once = Once::new();
+            ONCE.call_once(|| {
+                // SAFETY: these calls get and set the calling thread's error.
+                let error = unsafe { GetLastError() };
+                tracing::info!(
+                    requested = format_args!("{flags:#010x}"),
+                    sent = format_args!("{sent:#010x}"),
+                    "title archive open uses the Windows file cache (VICTORY_FILE_BUFFERED)"
+                );
+                unsafe { SetLastError(error) };
+            });
+        }
+        sent
+    }
+
+    #[test]
+    fn cache_only_synchronous_read_only_archive_opens() {
+        use windows_sys::Win32::Foundation::{GENERIC_ALL, GENERIC_WRITE};
+        use windows_sys::Win32::Storage::FileSystem::{
+            CREATE_ALWAYS, FILE_APPEND_DATA, FILE_ATTRIBUTE_NORMAL, FILE_WRITE_ATTRIBUTES, FILE_WRITE_DATA,
+        };
+        let archive = r"D:\Game\common.RpF".encode_utf16().chain([0]).collect::<Vec<_>>();
+        assert!(archive_read(Some(&archive), GENERIC_READ, OPEN_EXISTING));
+        assert!(archive_read(Some(&archive), FILE_GENERIC_READ, OPEN_EXISTING));
+        assert!(!archive_read(None, GENERIC_READ, OPEN_EXISTING));
+        for access in [GENERIC_WRITE, GENERIC_ALL, FILE_WRITE_DATA, FILE_APPEND_DATA, FILE_WRITE_ATTRIBUTES] {
+            assert!(!archive_read(Some(&archive), GENERIC_READ | access, OPEN_EXISTING));
+        }
+        assert!(!archive_read(Some(&archive), 0, OPEN_EXISTING));
+        assert!(!archive_read(Some(&archive), GENERIC_READ, CREATE_ALWAYS));
+        let save = r"D:\Game\common.rpf.bak".encode_utf16().chain([0]).collect::<Vec<_>>();
+        assert!(!archive_read(Some(&save), GENERIC_READ, OPEN_EXISTING));
+
+        let flags = FILE_FLAG_NO_BUFFERING | FILE_FLAG_RANDOM_ACCESS | FILE_ATTRIBUTE_NORMAL;
+        assert_eq!(cached(flags), FILE_ATTRIBUTE_NORMAL);
+        for keep in [
+            FILE_FLAG_OVERLAPPED,
+            FILE_FLAG_DELETE_ON_CLOSE,
+            FILE_FLAG_WRITE_THROUGH,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            FILE_FLAG_OPEN_REPARSE_POINT,
+        ] {
+            assert_eq!(cached(flags | keep), flags | keep);
+        }
+        assert_eq!(cached(FILE_FLAG_RANDOM_ACCESS), FILE_FLAG_RANDOM_ACCESS);
+    }
+}
+
 pub extern "system" fn CreateFileW(
     path: *const u16,
     access: u32,
@@ -270,6 +369,11 @@ pub extern "system" fn CreateFileW(
     template: Handle,
 ) -> Handle {
     let p = wide(path);
+    let flags = if archive_io::selected(p.1.as_deref(), access, disposition) {
+        archive_io::flags(flags)
+    } else {
+        flags
+    };
     host!("kernel32.dll", "CreateFileW": extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, Handle) -> Handle)(
         p.ptr(),
         access,
@@ -292,6 +396,11 @@ pub extern "system" fn CreateFileA(
 ) -> Handle {
     match narrow(path) {
         Some(p) => {
+            let flags = if archive_io::selected(Some(&p), access, disposition) {
+                archive_io::flags(flags)
+            } else {
+                flags
+            };
             host!("kernel32.dll", "CreateFileW": extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, Handle) -> Handle)(
                 p.as_ptr(),
                 access,
@@ -325,6 +434,21 @@ pub extern "system" fn CreateFile2(
     params: *const c_void,
 ) -> Handle {
     let p = wide(path);
+    let mut amended = None;
+    if !params.is_null() && archive_io::selected(p.1.as_deref(), access, disposition) {
+        // SAFETY: the title's parameter block begins with its declared size.
+        let size = unsafe { params.cast::<u32>().read_unaligned() } as usize;
+        if size == size_of::<CREATEFILE2_EXTENDED_PARAMETERS>() {
+            // SAFETY: this is the expected layout and size of the caller's block.
+            let mut copy = unsafe { params.cast::<CREATEFILE2_EXTENDED_PARAMETERS>().read_unaligned() };
+            let flags = archive_io::flags(copy.dwFileFlags);
+            if flags != copy.dwFileFlags {
+                copy.dwFileFlags = flags;
+                amended = Some(copy);
+            }
+        }
+    }
+    let params = amended.as_ref().map_or(params, |copy| std::ptr::from_ref(copy).cast());
     host!("kernel32.dll", "CreateFile2": extern "system" fn(*const u16, u32, u32, u32, *const c_void) -> Handle)(
         p.ptr(),
         access,
