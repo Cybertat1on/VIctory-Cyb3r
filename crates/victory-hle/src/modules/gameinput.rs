@@ -1262,7 +1262,7 @@ mod host {
     pub(super) struct Host {
         empty_until: [Option<Instant>; PADS],
         mouse: MouseState,
-        drive_mode: bindings::DriveMode,
+        drive_mode: Option<bindings::DriveMode>,
         scripted_interaction: bool,
         /// The input snapshot for this poll and the HID connection owning each slot.
         pads: [Option<PadState>; PADS],
@@ -1368,19 +1368,26 @@ mod host {
             let input = bindings::Input { keys, mouse, scripted_interaction: self.scripted_interaction };
             let accepts_input =
                 focused() && !victory_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed);
-            let was_driving = self.drive_mode.driving;
+            let drive_mode = self.drive_mode.get_or_insert_with(|| {
+                let driving = std::env::var_os("VICTORY_START_DRIVING").is_some_and(|mode| mode == "1");
+                if driving {
+                    tracing::info!("keyboard driving layout selected at launch");
+                }
+                bindings::DriveMode::starting(driving)
+            });
+            let was_driving = drive_mode.driving;
             let manual = configured.held(Action::DriveToggle, &input);
-            let intent = self.drive_mode.update(
+            let intent = drive_mode.update(
                 accepts_input,
-                configured.held(Action::VehicleIntent, &input),
+                configured.vehicle_intent(&input, was_driving),
                 manual,
                 configured.held(Action::Menu, &input),
                 configured.held(Action::Back, &input),
             );
-            if was_driving != self.drive_mode.driving {
-                tracing::info!(driving = self.drive_mode.driving, manual, "keyboard driving layout changed");
+            if was_driving != drive_mode.driving {
+                tracing::info!(driving = drive_mode.driving, manual, "keyboard driving layout changed");
             }
-            configured.pad(&input, look, self.drive_mode.driving, intent)
+            configured.pad(&input, look, drive_mode.driving, intent)
         }
 
         fn rumble(&mut self, slot: usize, low: u16, high: u16) {

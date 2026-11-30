@@ -10,6 +10,7 @@ param(
     [switch]$NoMouse,
     [switch]$NoArchiveCache,
     [switch]$WarmOnly,
+    [switch]$StartDriving,
     [string]$InputFile
 )
 
@@ -62,6 +63,7 @@ if ($InputFile) {
     $keys = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InputFile)
     $options += '--set', "VICTORY_KEYS_FILE=$keys"
 }
+if ($StartDriving) { $options += '--set', 'VICTORY_START_DRIVING=1' }
 if ($WarmOnly) { $options += '--preload-only' }
 
 $paths = @{
