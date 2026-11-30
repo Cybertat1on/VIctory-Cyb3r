@@ -300,6 +300,9 @@ enum Command {
     Preload {
         /// The title's folder (default: the configured game folder).
         paths: Vec<PathBuf>,
+        /// Warm previously used pipelines if the book records enough of them.
+        #[arg(long)]
+        used_if_recorded: bool,
     },
     /// Play: the title with this fork's settings, as a start with no
     /// command at all does (a double click on the program beside the
@@ -416,10 +419,10 @@ fn main() -> Result<()> {
         let preload = options.preload || std::env::var_os("VICTORY_PRELOAD").is_some_and(|v| v == "1");
         let done = play::prepare(options).and_then(|ready| {
             if options.preload_only {
-                return play::preload(&ready.exe, false);
+                return play::preload(&ready.exe, false, options.preload_used_if_recorded);
             }
             if preload {
-                play::preload(&ready.exe, true)?;
+                play::preload(&ready.exe, true, false)?;
             }
             victory_core::logging::init("info");
             // F1's MFG UNLOCKER: the mod, before the layer makes its device or loads Streamline.
@@ -476,12 +479,20 @@ fn main() -> Result<()> {
         }
         Command::Shaders { paths, jobs } => translate::precompile(paths, jobs),
         #[cfg(windows)]
-        Command::Warm { jobs, limit, again, used, these } => warm::run(jobs, limit, again, used, these),
+        Command::Warm { jobs, limit, again, used, these } => {
+            let selection = if used { warm::PipelineSelection::Used } else { warm::PipelineSelection::All };
+            warm::run(jobs, limit, again, selection, these)
+        }
         #[cfg(windows)]
-        Command::Preload { paths } => {
+        Command::Preload { paths, used_if_recorded } => {
             play::explain_preload();
             translate::precompile(paths, None)?;
-            warm::run(None, None, false, false, None)?;
+            let selection = if used_if_recorded {
+                warm::PipelineSelection::UsedIfRecorded
+            } else {
+                warm::PipelineSelection::All
+            };
+            warm::run(None, None, false, selection, None)?;
             warm::into_library(None)
         }
         #[cfg(windows)]
@@ -582,6 +593,27 @@ pub(crate) fn default_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    #[test]
+    fn focused_preload_is_opt_in() {
+        use super::{Cli, Command};
+        use clap::Parser;
+
+        assert!(matches!(
+            Cli::try_parse_from(["victory", "preload", "."]).unwrap().command,
+            Command::Preload { used_if_recorded: false, .. }
+        ));
+        assert!(matches!(
+            Cli::try_parse_from(["victory", "preload", ".", "--used-if-recorded"]).unwrap().command,
+            Command::Preload { used_if_recorded: true, .. }
+        ));
+        assert!(matches!(
+            Cli::try_parse_from(["victory", "play", "--preload-only", "--preload-used-if-recorded"]).unwrap().command,
+            Command::Play(options) if options.preload_only && options.preload_used_if_recorded
+        ));
+        assert!(Cli::try_parse_from(["victory", "play", "--preload-used-if-recorded"]).is_err());
+    }
+
     /// A D3D12Core.dll's VS_FIXEDFILEINFO: signature, structure version, then
     /// the file version's high and low words (1.620.2.0 here).
     fn core_bytes(major: u32, minor: u32) -> Vec<u8> {

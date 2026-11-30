@@ -172,6 +172,9 @@ pub(crate) struct Play {
     /// Build shaders and known pipelines using this launch's settings, then exit.
     #[arg(long, conflicts_with = "preload")]
     pub(crate) preload_only: bool,
+    /// Prefer previously used pipelines during an offline preload when enough are recorded.
+    #[arg(long, requires = "preload_only")]
+    pub(crate) preload_used_if_recorded: bool,
 }
 
 /// What a preload is, said before it begins.
@@ -188,16 +191,17 @@ pub(crate) fn explain_preload() {
 
 /// Runs `victory preload` over the title's folder with this start's settings
 /// (the translations depend on them), then lets the start go on, whatever came of it.
-pub(crate) fn preload(exe: &Path, start_game: bool) -> Result<()> {
+pub(crate) fn preload(exe: &Path, start_game: bool, used_if_recorded: bool) -> Result<()> {
     let folder = exe.parent().map(Path::to_path_buf).unwrap_or_default();
     let began = std::time::Instant::now();
     let done = std::env::current_exe().and_then(|program| {
-        std::process::Command::new(program)
-            .arg("preload")
-            .arg(&folder)
-            // Its own lines in this window; the start's log is the title's.
-            .env_remove("VICTORY_LOG_FILE")
-            .status()
+        let mut command = std::process::Command::new(program);
+        command.arg("preload").arg(&folder);
+        if used_if_recorded {
+            command.arg("--used-if-recorded");
+        }
+        // Its own lines in this window; the start's log is the title's.
+        command.env_remove("VICTORY_LOG_FILE").status()
     });
     let minutes = began.elapsed().as_secs_f64() / 60.0;
     if !start_game {
@@ -944,6 +948,7 @@ mod tests {
             more: Vec::new(),
             preload: false,
             preload_only: false,
+            preload_used_if_recorded: false,
         }
     }
 

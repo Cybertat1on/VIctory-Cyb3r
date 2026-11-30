@@ -11,7 +11,8 @@ param(
     [switch]$NoArchiveCache,
     [switch]$WarmOnly,
     [switch]$StartDriving,
-    [string]$InputFile
+    [string]$InputFile,
+    [switch]$WarmUsedIfRecorded
 )
 
 $ErrorActionPreference = 'Stop'
@@ -65,6 +66,7 @@ if ($InputFile) {
 }
 if ($StartDriving) { $options += '--set', 'VICTORY_START_DRIVING=1' }
 if ($WarmOnly) { $options += '--preload-only' }
+if ($WarmUsedIfRecorded) { $options += '--preload-used-if-recorded' }
 
 $paths = @{
     VICTORY_GAME_DIR = $game

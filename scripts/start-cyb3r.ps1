@@ -255,7 +255,7 @@ function Invoke-LaunchAction([string]$Action, [bool]$Drive) {
     $playScript = Join-Path $PSScriptRoot 'play-cyb3r.ps1'
     if ($Action -in 'WarmOnly', 'WarmAndPlay') {
         Write-Host (Local 'Прогрев может занять несколько минут. Готовые результаты сохраняются в кеше.' 'Warm-up can take several minutes. Completed work is saved in the cache.')
-        & $playScript @launchPaths -Profile stable -WarmOnly | Out-Host
+        & $playScript @launchPaths -Profile stable -WarmOnly -WarmUsedIfRecorded:($Action -eq 'WarmAndPlay') | Out-Host
         if ($LASTEXITCODE -ne 0 -or $Action -eq 'WarmOnly') { return $LASTEXITCODE }
     }
     & $playScript @launchPaths -Profile stable -StartDriving:$Drive | Out-Host

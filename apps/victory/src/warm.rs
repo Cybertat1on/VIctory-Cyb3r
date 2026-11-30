@@ -21,12 +21,39 @@ const LONGEST: Duration = Duration::from_secs(180);
 /// As the runs count one that takes long.
 const SLOW_MS: f64 = 1000.0;
 
+/// VIctory-NVIDIA v2026.11.30.01 uses this threshold to avoid relying on menu-only runs.
+/// https://github.com/trustno1-coder/VIctory-NVIDIA/blob/v2026.11.30.01/apps/victory/src/warm.rs
+const USED_PIPELINES_MIN: usize = 1_000;
+
+pub enum PipelineSelection {
+    All,
+    Used,
+    UsedIfRecorded,
+}
+
+fn enough_used_pipelines(keys: &[String], early: &HashSet<&str>) -> bool {
+    let mut matched = HashSet::new();
+    keys.iter()
+        .map(String::as_str)
+        .filter(|key| early.contains(key))
+        .filter(|&key| matched.insert(key))
+        .take(USED_PIPELINES_MIN)
+        .count()
+        == USED_PIPELINES_MIN
+}
+
 fn folder() -> Result<PathBuf> {
     let cfg = victory_core::Config::load()?;
     Ok(cfg.cache_subdir("shaders")?.with_file_name("pipelines"))
 }
 
-pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, these: Option<String>) -> Result<()> {
+pub fn run(
+    jobs: Option<usize>,
+    limit: Option<usize>,
+    again: bool,
+    selection: PipelineSelection,
+    these: Option<String>,
+) -> Result<()> {
     let dir = folder()?;
     if let Some(these) = these {
         return make(&dir, &these);
@@ -60,6 +87,19 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
     let bad: HashSet<&str> = bad.lines().filter_map(|l| l.split(' ').next()).collect();
     let early = std::fs::read_to_string(dir.join("early-pipelines.txt")).unwrap_or_default();
     let early: HashSet<&str> = early.lines().collect();
+    let used = match selection {
+        PipelineSelection::All => false,
+        PipelineSelection::Used => true,
+        PipelineSelection::UsedIfRecorded => {
+            let used = enough_used_pipelines(&keys, &early);
+            if used {
+                println!("Pipeline warm-up: previously used pipelines.");
+            } else {
+                println!("Pipeline warm-up: all known pipelines (fewer than {USED_PIPELINES_MIN} previously used).");
+            }
+            used
+        }
+    };
     // Those earlier runs drew with first, the others in no order (by key).
     let mut all: Vec<usize> = (0..keys.len())
         .filter(|&n| {
@@ -271,4 +311,26 @@ fn make(dir: &Path, these: &str) -> Result<()> {
     // Without what a run's end does (nothing to save, the host's threads).
     let _ = out.flush();
     std::process::exit(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn focused_preload_requires_enough_distinct_matching_pipelines() {
+        let keys: Vec<_> = (0..USED_PIPELINES_MIN).map(|key| format!("{key:032x}")).collect();
+        let mut early: HashSet<_> = keys[..USED_PIPELINES_MIN - 1].iter().map(String::as_str).collect();
+        assert!(!enough_used_pipelines(&keys, &HashSet::new()));
+
+        early.insert("ffffffffffffffffffffffffffffffff");
+        assert!(!enough_used_pipelines(&keys, &early));
+
+        early.insert(keys.last().unwrap().as_str());
+        assert!(enough_used_pipelines(&keys, &early));
+
+        let mut duplicate_keys = keys[..USED_PIPELINES_MIN - 1].to_vec();
+        duplicate_keys.push(keys[0].clone());
+        assert!(!enough_used_pipelines(&duplicate_keys, &early));
+    }
 }

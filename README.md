@@ -74,6 +74,8 @@ The client requires Windows 11 x64, an AVX2-capable processor, and a Direct3D 12
 | Rebuild the client after updating the checkout | `Cyb3r.cmd build` |
 | Change keyboard or mouse bindings | `Cyb3r-Controls.cmd` |
 
+`warm-play` prebuilds previously used pipelines once at least 1,000 distinct records match the pipeline book. With less history it runs the full warm-up. Use `warm` to process the full book at any time. New scenes can still compile pipelines during play.
+
 Canceling either required file selection keeps the existing settings. For text prompts, run `pwsh -File .\scripts\start-cyb3r.ps1 -Setup`.
 
 Your launcher settings are saved in `%LOCALAPPDATA%\VIctory-Cyb3r\launcher.json`. A fresh profile starts fullscreen at 1920×1080 with the Series S profile, a 30 FPS cap, and frame generation off. It prefers a secondary 1920×1080 display when available. Settings saved in the **F1** menu apply on the next launch.
