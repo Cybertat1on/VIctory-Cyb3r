@@ -2,6 +2,8 @@
 
 [Русский](README.ru.md)
 
+![VIctory-Cyb3r cover](docs/media/cover.png)
+
 An experimental Windows fork of the VIctory Xbox Series compatibility layer with a local launcher and remappable keyboard and mouse controls.
 
 [Quick start](#quick-start) · [Controls](#change-the-controls) · [Test PC](#benchmark-system)
