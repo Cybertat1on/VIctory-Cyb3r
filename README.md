@@ -18,7 +18,7 @@ An experimental Windows fork of the VIctory Xbox Series compatibility layer, wit
    cd VIctory-Cyb3r
    .\Cyb3r.cmd
    ```
-3. Select your game, BCPack table file, and optional NVIDIA Streamline folder. The launcher builds the client on first use, saves your choices, and starts the game. Open `Cyb3r.cmd` again on subsequent runs.
+3. Choose **Set up and play**. Select your game, BCPack table file, and optional NVIDIA Streamline folder. The launcher builds the client on first use and remembers your choices. Use **Play** for subsequent launches or **Warm shaders, then play** after a rebuild or driver update.
 
 | What setup asks for | What to select |
 | --- | --- |
@@ -30,9 +30,13 @@ The client requires Windows 11 x64, an AVX2-capable processor, and a Direct3D 12
 
 | To… | Run |
 | --- | --- |
-| Start the game | `Cyb3r.cmd` |
+| Open the launch menu | `Cyb3r.cmd` |
+| Launch directly with the current cache | `Cyb3r.cmd play` |
+| Launch with driving controls for an in-car save | `Cyb3r.cmd drive` |
 | Set up paths again after moving files | `Cyb3r.cmd setup en` or `Cyb3r.cmd setup ru` |
 | Warm the shader and recorded pipeline cache after setup | `Cyb3r.cmd warm` |
+| Warm the cache and launch when it completes | `Cyb3r.cmd warm-play` |
+| Rebuild the client after updating the checkout | `Cyb3r.cmd build` |
 | Change keyboard or mouse bindings | `Cyb3r-Controls.cmd` |
 
 Canceling either required file selection keeps the existing settings. For text prompts, run `pwsh -File .\scripts\start-cyb3r.ps1 -Setup`.
@@ -62,17 +66,17 @@ For example, you can rebind the accelerator in **Vehicle** while keeping **W** f
 | **Tab** / **Q** | Weapon wheel / cover | **Tab** weapon wheel |
 | **Up arrow** / **V** | Phone / change camera | Phone / change camera |
 
-The bindings use the game's standard controller scheme, so the game shows Xbox button prompts. Use **Esc** to pause, **Enter** to confirm, **Backspace** to go back, and the arrow keys to navigate. **C** and **Z** mirror the trigger buttons. During play, click inside the game window or press **F9** to capture the mouse. Press **F9** again to release it.
+The bindings use the game's standard controller scheme, so the game shows Xbox button prompts. Use **Esc** to pause, **Enter** to confirm, **Backspace** to go back, and the arrow keys to navigate. **C** and **Z** mirror the trigger buttons on foot. During play, click inside the game window or press **F9** to capture the mouse. Press **F9** again to release it.
 
 **F1** opens settings and frees the cursor. Closing settings restores capture if it is enabled and the game window has focus. **Alt+Tab** frees the cursor until you return to the game.
 
-**F** also switches the layout when you enter or leave a vehicle. Press **G** once to select the correct layout if a cutscene interrupts the switch, you cannot enter a vehicle, or a save loads in the driver's seat.
+Releasing **F** switches the layout after an enter or exit input. Custom **Enter/exit** bindings switch it too. If the game cancels the action, press **G** to correct the layout. For prompts that use both sticks, hold **Right Ctrl** and use **WASD** for the left stick and **IJKL** for the right.
 
 </details>
 
 ## Measured progress
 
-**Current stage — Full HD scene validation.** The launcher, cache warm-up, and remappable controls have been exercised on the test PC. The first performance milestone is sustained **30 rendered FPS** (a **33.3 ms** frame budget). Routes through the full campaign and repeatable stress tests for traffic, water, and cutscenes are still open.
+**Current stage — Full HD scene validation.** The first milestone is sustained **30 rendered FPS**, with **33.3 ms** available per frame. Heavy scenes still fall below that target. Full-campaign coverage and repeatable traffic, water, and cutscene stress tests are pending.
 
 ![Rendered FPS, frame time, and the current validation stage](docs/media/frame-pacing.png)
 
@@ -89,10 +93,12 @@ P10 is the lower tenth percentile across timing windows. The shoreline and hotel
 - **SATA → NVMe.** One paired Feng Shui run using the same executable, save and cache seed reached the first world sample in 67.34 → 63.19 seconds (−6.2%). Peak queued PSOs differed (155 on SATA, 59 on NVMe). The six later road windows measured medians of 20.45 → 20.75 rendered FPS and 49.0 → 48.3 ms. A repeat with both queues empty is needed to measure the effect on frame rate.
 - **Pipeline warm-up.** The initial 23.4-minute warm-up built 5,048 of 5,055 pipelines in the startup library. Queuing the prologue head blend-shape pipeline early made it ready 67.8 seconds before first use in a separate comparison. Faces were visible in the inspected shots. [Upstream face pipeline change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/703)
 - **City route.** A diagnostic walk at Washington Beach measured a 17.0 FPS median over nine five-second samples. A two-minute night drive returned 14.1 FPS median and 12.8 FPS P10. Both runs recorded frames. The Feng Shui smoke test showed visible hair and facial details, with black surfaces still visible on some roadside objects.
+- **November 30, Cyb3r weather shader.** On the RTX 5060 Ti, the previously rejected weather compute pipeline went from **0/1 to 1/1** successful D3D12 creation. The GPU test passed and a normal game launch confirmed that the title bound and created the pipeline. The new shader cache prepared 2,464 recorded pipelines in 165 seconds. This check established compatibility for that shader. A paired FPS measurement is pending. [Upstream shader change](https://github.com/DoubleGhosty/cool_fox/pull/130)
+- **November 30, FoxHound 0.8.2 comparison.** Lucia's head and hair appeared in two Washington Beach runs at 1080p, DLSS Quality/K and frame generation off. In late windows with 4,300–4,800 draws and an empty pipeline queue, medians were **21.45 and 20.7 rendered FPS**. Earlier Kemerd samples in the same workload band measured **19.7–19.9 FPS**, a difference of roughly **6%** across the two runtimes with separate caches. The FoxHound results are a reference for further Cyb3r work. [FoxHound source release](https://github.com/readmet3xt-lab/foxhound/releases/tag/v0.8.2)
 
 ## Benchmark system
 
-Test system as of November 28, 2026. Latest tested stable build [`a745a3d`](https://github.com/Cybertat1on/VIctory-Cyb3r/commit/a745a3d).
+Test system used for the November 28–30, 2026 measurements.
 
 | Component | Test configuration |
 | --- | --- |
@@ -134,6 +140,8 @@ $streamline = Read-Host 'NVIDIA Streamline folder (optional)'
 | `-WarmOnly` | Translate local shaders and compile recorded pipelines, then exit. |
 
 The launcher records pipelines encountered in play. After visiting another scene, exit the game and warm the same cache again. If you used a custom `-CacheDirectory`, pass it again with `-WarmOnly` to `play-cyb3r.ps1`. Warm-up resumes from completed work after an interruption. [Launcher source](scripts/play-cyb3r.ps1)
+
+For an existing checkout, close the game, pull the updates, run `Cyb3r.cmd build`, then choose **Warm shaders, then play**. Game paths, save data and bindings are stored separately from the build.
 
 </details>
 

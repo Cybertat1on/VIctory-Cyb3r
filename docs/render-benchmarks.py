@@ -56,6 +56,13 @@ LANGUAGES = {
         "method": "P10 is the 10th percentile of reporting-window FPS. Feng Shui uses four gameplay windows.",
         "coverage": "Scene rows cover different workloads. The night drive includes frame capture.",
         "memory": "GB",
+        "validation": "Local validation",
+        "weather": "Cyb3r · weather compute PSO",
+        "gpu_test": "GPU test {passed}/{run} · verified in a normal launch",
+        "weather_fps": "FPS gain unmeasured",
+        "washington": "Washington Beach",
+        "cross_build": "Kemerd {fps_low}–{fps_high} FPS · ≈+{estimate}% between builds",
+        "head": "Head and hair visible {visible}/{runs} · 1080p · FG off",
     },
     "ru": {
         "months": "ЯНВ ФЕВ МАР АПР МАЙ ИЮН ИЮЛ АВГ СЕН ОКТ НОЯ ДЕК".split(),
@@ -84,6 +91,13 @@ LANGUAGES = {
         "method": "P10 — 10-й процентиль FPS по окнам. Для «Фэншуй» взяты четыре окна игрового процесса.",
         "coverage": "Строки отражают разные сцены и нагрузки. Ночной заезд включал захват кадров.",
         "memory": "ГБ",
+        "validation": "Проверено на нашем ПК",
+        "weather": "Cyb3r · вычислительный PSO погоды",
+        "gpu_test": "Тест GPU {passed}/{run} · подтверждено при обычном запуске",
+        "weather_fps": "Прирост FPS не измерен",
+        "washington": "Вашингтон-Бич",
+        "cross_build": "Kemerd {fps_low}–{fps_high} FPS · ≈+{estimate}% между сборками",
+        "head": "Голова и волосы видны {visible}/{runs} · 1080p · FG выкл.",
     },
 }
 
@@ -98,6 +112,11 @@ def number(value, language, digits=1, trim=False):
 def grouping(value, language):
     value = f"{value:,}"
     return value.replace(",", "\u202f") if language == "ru" else value
+
+
+def date_caption(value, words):
+    day = date.fromisoformat(value)
+    return f"{day.day} {words['months'][day.month - 1]} {day.year}"
 
 
 def box(fig, x, y, width, height, color):
@@ -137,23 +156,22 @@ def header(fig, data, language, words):
     profile = data["profile"]
     hardware = data["hardware"]
     unit = words["memory"]
-    day = date.fromisoformat(data["date"])
-    updated = f"{day.day} {words['months'][day.month - 1]} {day.year}"
-    label(fig, 0.047, 0.945, "VIctory-Cyb3r", 26, CYAN, "bold", fontstyle="oblique")
+    updated = date_caption(data["validation"]["date"], words)
+    label(fig, 0.047, 0.955, "VIctory-Cyb3r", 26, CYAN, "bold", fontstyle="oblique")
     label(
-        fig, 0.953, 0.943, f"{words['stage']}   ·   {updated}", 10, MUTED, "bold",
+        fig, 0.953, 0.953, f"{words['stage']}   ·   {updated}", 10, MUTED, "bold",
         ha="right",
     )
-    label(fig, 0.046, 0.883, words["heading"], 30, TEXT, "bold")
+    label(fig, 0.046, 0.905, words["heading"], 30, TEXT, "bold")
     label(
-        fig, 0.047, 0.839,
+        fig, 0.047, 0.870,
         f"{profile['output']}  ·  {profile['internal']} {words['pipeline']}  ·  "
         f"{profile['console']}  ·  {profile['upscaler']}  ·  {words['generation']}  ·  "
         f"{words['cap']} {profile['cap_fps']}",
         12.5,
     )
     label(
-        fig, 0.047, 0.805,
+        fig, 0.047, 0.841,
         f"{hardware['cpu']}  ·  {hardware['gpu']} {hardware['vram_gb']} {unit} "
         f"({hardware['driver']})  ·  {hardware['ram_gb']} {unit} {hardware['ram_type']}  ·  "
         f"{hardware['benchmark_drive']}  ·  {hardware['os']}",
@@ -167,21 +185,22 @@ def header(fig, data, language, words):
     )
     for position, (caption, value, color) in enumerate(cards):
         x = 0.044 + position * 0.308
-        box(fig, x, 0.683, 0.296, 0.092, CARD)
-        label(fig, x + 0.017, 0.751, caption, 11, MUTED, "bold")
-        label(fig, x + 0.017, 0.714, value, 24, color, "bold")
+        box(fig, x, 0.737, 0.296, 0.076, CARD)
+        label(fig, x + 0.017, 0.792, caption, 11, MUTED, "bold")
+        label(fig, x + 0.017, 0.762, value, 24, color, "bold")
 
 
 def scene_charts(fig, data, language, words):
     scenes = data["scenes"]
-    plot_bottom = 0.327
-    plot_height = 0.227
+    plot_bottom = 0.442
+    plot_height = 0.190
     fps_x, time_x = 0.358, 0.749
-    box(fig, 0.044, 0.264, 0.912, 0.389, PANEL)
-    label(fig, 0.063, 0.623, words["scenes"], 19, weight="bold")
-    label(fig, 0.063, 0.583, words["scene_column"], 10, MUTED, "bold")
-    label(fig, fps_x, 0.583, words["fps_column"], 10, CYAN, "bold")
-    label(fig, time_x, 0.583, words["time_column"], 10, CORAL, "bold")
+    box(fig, 0.044, 0.386, 0.912, 0.327, PANEL)
+    label(fig, 0.063, 0.687, words["scenes"], 19, weight="bold")
+    label(fig, 0.930, 0.687, date_caption(data["date"], words), 10, MUTED, "bold", ha="right")
+    label(fig, 0.063, 0.655, words["scene_column"], 10, MUTED, "bold")
+    label(fig, fps_x, 0.655, words["fps_column"], 10, CYAN, "bold")
+    label(fig, time_x, 0.655, words["time_column"], 10, CORAL, "bold")
 
     fps = fig.add_axes([fps_x, plot_bottom, 0.356, plot_height], facecolor="none")
     frame_time = fig.add_axes([time_x, plot_bottom, 0.174, plot_height], facecolor="none")
@@ -203,8 +222,8 @@ def scene_charts(fig, data, language, words):
         )
         if scene.get("frame_capture"):
             caption += f"   ·   {words['capture']}"
-        label(fig, 0.063, y + 0.006, scene[language], 13.2, TEXT, "bold")
-        label(fig, 0.063, y - 0.010, caption, 9.2, MUTED)
+        label(fig, 0.063, y + 0.005, scene[language], 13.2, TEXT, "bold")
+        label(fig, 0.063, y - 0.009, caption, 9.2, MUTED)
         median = scene["median_fps"]
         p10 = scene["p10_fps"]
         mean_ms = scene["median_frame_ms"]
@@ -226,12 +245,12 @@ def scene_charts(fig, data, language, words):
             fontsize=10.5, va="center", fontweight="bold", zorder=5,
         )
 
-    label(fig, 0.064, 0.287, "■", 12, CYAN)
-    label(fig, 0.079, 0.287, words["median"], 10, MUTED)
-    label(fig, 0.212, 0.287, "◆", 11, TEXT)
-    label(fig, 0.227, 0.287, words["p10"], 10, MUTED)
-    label(fig, 0.749, 0.287, "■", 12, CORAL)
-    label(fig, 0.764, 0.287, words["frame"], 9.5, MUTED)
+    label(fig, 0.064, 0.406, "■", 12, CYAN)
+    label(fig, 0.079, 0.406, words["median"], 10, MUTED)
+    label(fig, 0.212, 0.406, "◆", 11, TEXT)
+    label(fig, 0.227, 0.406, words["p10"], 10, MUTED)
+    label(fig, 0.749, 0.406, "■", 12, CORAL)
+    label(fig, 0.764, 0.406, words["frame"], 9.5, MUTED)
 
 
 def outcome_cards(fig, data, language, words):
@@ -245,40 +264,70 @@ def outcome_cards(fig, data, language, words):
         after = measurement["after_seconds"]
         delta = (after - before) / before * 100
         change = f"{'−' if delta < 0 else '+'}{number(abs(delta), language)}%"
-        box(fig, x, 0.113, 0.450, 0.123, CARD)
-        label(fig, x + 0.018, 0.209, measurement[language], 14, TEXT, "bold")
+        box(fig, x, 0.255, 0.450, 0.106, CARD)
+        label(fig, x + 0.018, 0.336, measurement[language], 14, TEXT, "bold")
         label(
-            fig, x + 0.017, 0.171,
+            fig, x + 0.017, 0.302,
             f"{number(before, language, 2)} → {number(after, language, 2)} {words['seconds']}",
             23, TEXT, "bold",
         )
-        label(fig, x + 0.299, 0.170, change, 19, CYAN if delta < 0 else CORAL, "bold")
-        label(fig, x + 0.018, 0.137, measurement[f"note_{language}"], 10, MUTED)
+        label(fig, x + 0.299, 0.302, change, 19, CYAN if delta < 0 else CORAL, "bold")
+        label(fig, x + 0.018, 0.273, measurement[f"note_{language}"], 10, MUTED)
 
     if len(loading) == 1:
         x = 0.506
-        box(fig, x, 0.113, 0.450, 0.123, CARD)
-        label(fig, x + 0.018, 0.209, words["warmup"], 14, TEXT, "bold")
+        box(fig, x, 0.255, 0.450, 0.106, CARD)
+        label(fig, x + 0.018, 0.336, words["warmup"], 14, TEXT, "bold")
         label(
-            fig, x + 0.017, 0.171,
+            fig, x + 0.017, 0.302,
             f"{grouping(warmup['compiled'], language)} / {grouping(warmup['selected'], language)}",
             23, TEXT, "bold",
         )
         label(
-            fig, x + 0.299, 0.170,
+            fig, x + 0.299, 0.302,
             f"{number(warmup['minutes'], language)} {words['warm_duration']}", 19, CORAL, "bold",
         )
-        label(fig, x + 0.018, 0.137, words["warm_metrics"], 10, MUTED)
+        label(fig, x + 0.018, 0.273, words["warm_metrics"], 10, MUTED)
+
+
+def validation_panel(fig, data, language, words):
+    validation = data["validation"]
+    weather = validation["weather"]
+    beach = validation["washington_beach"]
+    date_and_drive = f"{date_caption(validation['date'], words)}   ·   {validation['drive']}"
+    box(fig, 0.044, 0.095, 0.912, 0.137, PANEL)
+    label(fig, 0.063, 0.211, words["validation"], 17, weight="bold")
+    label(fig, 0.930, 0.211, date_and_drive, 10, MUTED, "bold", ha="right")
+
+    label(fig, 0.063, 0.180, words["weather"], 13, TEXT, "bold")
+    selected = weather["selected"]
+    acceptance = f"{weather['before_accepted']}/{selected} → {weather['after_accepted']}/{selected}"
+    label(fig, 0.063, 0.151, acceptance, 21, CYAN, "bold")
+    test = words["gpu_test"].format(passed=weather["gpu_tests_passed"], run=weather["gpu_tests_run"])
+    label(fig, 0.063, 0.124, test, 9.5, MUTED)
+    label(fig, 0.063, 0.107, words["weather_fps"], 9.5, MUTED)
+
+    label(fig, 0.518, 0.180, f"{beach['runtime']} · {words['washington']}", 13, TEXT, "bold")
+    medians = " / ".join(number(fps, language, 2, trim=True) for fps in beach["median_fps"])
+    label(fig, 0.518, 0.151, f"{medians} FPS", 21, CORAL, "bold")
+    fps_low, fps_high = (number(fps, language) for fps in beach["kemerd_fps"])
+    cross_build = words["cross_build"].format(
+        fps_low=fps_low, fps_high=fps_high, estimate=beach["estimate_percent"],
+    )
+    head = words["head"].format(visible=beach["head_and_hair_visible"], runs=beach["observed_runs"])
+    label(fig, 0.518, 0.124, cross_build, 9.5, MUTED)
+    label(fig, 0.518, 0.107, head, 9.5, MUTED)
 
 
 def render(data, language):
     words = LANGUAGES[language]
-    fig = plt.figure(figsize=(14, 9.5), facecolor=BACKGROUND, layout=None)
+    fig = plt.figure(figsize=(14, 11.4), facecolor=BACKGROUND, layout=None)
     header(fig, data, language, words)
     scene_charts(fig, data, language, words)
     outcome_cards(fig, data, language, words)
-    label(fig, 0.048, 0.074, words["method"], 10, MUTED)
-    label(fig, 0.048, 0.050, words["coverage"], 10, MUTED)
+    validation_panel(fig, data, language, words)
+    label(fig, 0.048, 0.068, words["method"], 10, MUTED)
+    label(fig, 0.048, 0.048, words["coverage"], 10, MUTED)
     if len(data["loading"]) == 2:
         warmup = data["warmup"]
         summary = (
