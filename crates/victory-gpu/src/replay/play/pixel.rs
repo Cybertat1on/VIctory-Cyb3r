@@ -487,7 +487,8 @@ impl Player {
     }
 
     /// The commands that copy the texels of `spots` to [`PROBE`] from `first`
-    /// on; `copied`: a copy to them went before.
+    /// on. Returns the scratch size needed for depth copies.
+    /// `copied` means a copy to those texels went before.
     fn take(
         &self,
         spots: &[Spot],
@@ -495,11 +496,11 @@ impl Player {
         states: &States,
         t: &Textures,
         copied: bool,
-        scratch: &mut u64,
         out: &mut Vec<Cmd>,
-    ) {
+    ) -> u64 {
         let (mut to, mut from, mut copies) = (Vec::new(), Vec::new(), Vec::new());
         let mut moved = HashSet::new();
+        let mut scratch = 0;
         for (i, s) in spots.iter().enumerate() {
             let Some(r) = self.texture(s.res) else {
                 continue;
@@ -542,7 +543,7 @@ impl Player {
             let h = (r.desc.height >> mip).max(1);
             let bytes = texel_bytes(s.format) as u64;
             let pitch = (w * bytes as u32).next_multiple_of(256);
-            *scratch = (*scratch).max(u64::from(pitch) * u64::from(h));
+            scratch = scratch.max(u64::from(pitch) * u64::from(h));
             copies.push(Cmd::CopyTexture {
                 dst: Loc::Placed {
                     res: SCRATCH,
@@ -579,6 +580,7 @@ impl Player {
         if !from.is_empty() {
             out.push(Cmd::Barriers { all: from });
         }
+        scratch
     }
 
     /// The frame's lists with copies of texels after commands.
@@ -720,7 +722,7 @@ impl Player {
                     let runs = if c.runs_shaders() { pso } else { NONE };
                     let mut take = |before: bool, part: u32, spots: &[Spot], out: &mut Vec<Cmd>| {
                         let first = samples.len() as u64;
-                        self.take(spots, first, &states, &t, copied && !before, &mut scratch, out);
+                        scratch = scratch.max(self.take(spots, first, &states, &t, copied && !before, out));
                         samples.extend(spots.iter().map(|spot| Sample {
                             list: here,
                             command: n,
