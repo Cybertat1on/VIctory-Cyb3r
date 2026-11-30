@@ -96,6 +96,25 @@
       "frame_capture": true
     }
   ],
+  "validation": {
+    "date": "2026-11-30",
+    "drive": "ADATA LEGEND 960 NVMe",
+    "weather": {
+      "before_accepted": 0,
+      "after_accepted": 1,
+      "selected": 1,
+      "gpu_tests_passed": 1,
+      "gpu_tests_run": 1
+    },
+    "washington_beach": {
+      "runtime": "FoxHound v0.8.2",
+      "median_fps": [21.45, 20.7],
+      "kemerd_fps": [19.7, 19.9],
+      "estimate_percent": 6,
+      "head_and_hair_visible": 2,
+      "observed_runs": 2
+    }
+  },
   "loading": [
     {
       "id": "windows-archive-cache",

@@ -31,6 +31,7 @@ actions! {
     LookRight => "common.look_right",
     DriveToggle => "common.drive_toggle",
     VehicleIntent => "common.vehicle_intent",
+    BothSticks => "common.both_sticks",
     Forward => "foot.forward",
     Backward => "foot.backward",
     Left => "foot.left",
@@ -77,7 +78,6 @@ const FOOT_BUTTONS: &[(Action, u32)] = &[
     (Action::Stealth, B),
     (Action::Character, DOWN),
     (Action::Jump, A),
-    (Action::FootEnterExit, Y),
     (Action::Interact, Y),
     (Action::WeaponWheel, LEFT_SHOULDER),
     (Action::Cover, RIGHT_SHOULDER),
@@ -87,7 +87,6 @@ const FOOT_BUTTONS: &[(Action, u32)] = &[
 const VEHICLE_BUTTONS: &[(Action, u32)] = &[
     (Action::Handbrake, A),
     (Action::Horn, LEFT_STICK),
-    (Action::VehicleEnterExit, Y),
     (Action::VehicleWeaponWheel, LEFT_SHOULDER),
     (Action::VehicleLookBehind, RIGHT_STICK),
     (Action::VehicleMelee, X),
@@ -155,6 +154,15 @@ impl Bindings {
             .any(|&key| input.held(key))
     }
 
+    pub(super) fn vehicle_intent(&self, input: &Input<'_>, driving: bool) -> bool {
+        let enter_exit = if driving {
+            Action::VehicleEnterExit
+        } else {
+            Action::FootEnterExit
+        };
+        self.held(Action::VehicleIntent, input) || self.held(enter_exit, input)
+    }
+
     pub(super) fn pad(
         &self,
         input: &Input<'_>,
@@ -181,15 +189,17 @@ impl Bindings {
         if vehicle_intent || input.scripted_interaction {
             pad.buttons |= Y;
         }
-        if driving {
+        if driving && !self.held(Action::BothSticks, input) {
             pad.left_x = on(Action::SteerRight) - on(Action::SteerLeft);
             pad.left_trigger = on(Action::BrakeReverse);
             pad.right_trigger = on(Action::Accelerate);
         } else {
             pad.left_x = on(Action::Right) - on(Action::Left);
             pad.left_y = on(Action::Forward) - on(Action::Backward);
-            pad.left_trigger = on(Action::Aim);
-            pad.right_trigger = on(Action::Fire);
+            if !self.held(Action::BothSticks, input) {
+                pad.left_trigger = on(Action::Aim);
+                pad.right_trigger = on(Action::Fire);
+            }
         }
         merged(pad, mouse_look)
     }
@@ -279,6 +289,10 @@ pub(super) struct DriveMode {
 }
 
 impl DriveMode {
+    pub(super) fn starting(driving: bool) -> Self {
+        Self { driving, ..Self::default() }
+    }
+
     /// Returns whether to send the enter/exit button for this poll. A
     /// held key through focus loss or a settings-menu switch is ignored
     /// until pressed again.
@@ -349,7 +363,7 @@ mod tests {
     }
 
     #[test]
-    fn bundled_layout_has_all_actions_and_preserves_key_gamepad_aliases() {
+    fn bundled_layout_has_all_actions_and_preserves_foot_aliases() {
         let bindings = Bindings::default();
         assert!(bindings.keys.iter().all(|keys| !keys.is_empty()));
         let keys = keys(&[b'W', b'A', b'E', b'Z', b'C', 160, 162, 164, 32, 13, 27]);
@@ -365,7 +379,73 @@ mod tests {
         let driving = bindings.pad(&input, PadState::default(), true, true);
         assert_eq!(driving.buttons, MENU | A | LEFT_STICK | DOWN | Y);
         assert_eq!((driving.left_x, driving.left_y), (-1.0, 0.0));
-        assert_eq!((driving.left_trigger, driving.right_trigger), (1.0, 1.0));
+        assert_eq!((driving.left_trigger, driving.right_trigger), (0.0, 1.0));
+    }
+
+    #[test]
+    fn driving_uses_w_and_s_and_respects_saved_trigger_aliases() {
+        let mut bindings = Bindings::default();
+        let brake = keys(b"S");
+        let c_z = keys(b"CZ");
+        let driving = |bindings: &Bindings, keys: &[KeyState]| {
+            let input = Input { keys, mouse: 0, scripted_interaction: false };
+            let pad = bindings.pad(&input, PadState::default(), true, false);
+            (pad.left_trigger, pad.right_trigger, pad.left_y)
+        };
+        assert_eq!(driving(&bindings, &brake), (1.0, 0.0, 0.0));
+        assert_eq!(driving(&bindings, &c_z), (0.0, 0.0, 0.0));
+        bindings.apply("vehicle.accelerate=87,67\nvehicle.brake_reverse=83,90\n", |_| {
+            unreachable!("valid saved key binding")
+        });
+        assert_eq!(driving(&bindings, &c_z), (1.0, 1.0, 0.0));
+    }
+
+    #[test]
+    fn loaded_vehicle_start_keeps_manual_layout_toggle() {
+        let mut mode = DriveMode::starting(true);
+        assert!(mode.driving);
+        mode.update(true, false, false, false, false);
+        assert!(mode.driving);
+        mode.update(true, false, true, false, false);
+        assert!(!mode.driving);
+    }
+
+    #[test]
+    fn remapped_enter_exit_switches_layout_on_release_and_w_dispatches_throttle() {
+        let mut bindings = Bindings::default();
+        bindings.apply("foot.enter_exit=84\nvehicle.enter_exit=85", |_| {
+            unreachable!("valid key binding")
+        });
+        let mut mode = DriveMode::default();
+        let mut sample = |values: &[u8]| {
+            let keys = keys(values);
+            let input = Input { keys: &keys, mouse: 0, scripted_interaction: false };
+            let send_y = mode.update(
+                true, bindings.vehicle_intent(&input, mode.driving), false, false, false,
+            );
+            bindings.pad(&input, PadState::default(), mode.driving, send_y)
+        };
+
+        assert_eq!(sample(b"").buttons, 0);
+        assert_eq!(sample(b"T").buttons, Y);
+        assert_eq!(sample(b"WA").right_trigger, 1.0);
+        assert_eq!(sample(b"WA").left_x, -1.0);
+        assert_eq!(sample(b"SD").left_trigger, 1.0);
+        assert_eq!(sample(b"SD").left_x, 1.0);
+        assert_eq!(sample(b"U").buttons, Y);
+        assert_eq!(sample(b"W").left_y, 1.0);
+        assert_eq!(sample(b"W").right_trigger, 0.0);
+    }
+
+    #[test]
+    fn holding_both_sticks_uses_wasd_and_ijkl_without_trigger_input() {
+        let bindings = Bindings::default();
+        let keys = keys(&[163, b'W', b'D', b'J', b'K']);
+        let input = Input { keys: &keys, mouse: 0, scripted_interaction: false };
+        let pad = bindings.pad(&input, PadState::default(), true, false);
+        assert_eq!((pad.left_x, pad.left_y), (1.0, 1.0));
+        assert_eq!((pad.right_x, pad.right_y), (-1.0, -1.0));
+        assert_eq!((pad.left_trigger, pad.right_trigger), (0.0, 0.0));
     }
 
     #[test]
