@@ -172,7 +172,7 @@ fn lds_subtracts_make_pipelines_and_give_the_console_old_values() {
         // Whatever order the lanes took, their old values chain: from START,
         // each the one before less what that lane took.
         let mut olds: Vec<(u32, u32)> = (0..THREADS).map(|t| (out[t as usize], t + 1)).collect();
-        olds.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        olds.sort_unstable_by_key(|&(old, _)| std::cmp::Reverse(old));
         let mut expect = START;
         for (old, took) in olds {
             assert_eq!(old, expect, "negated add {negated_add}");
