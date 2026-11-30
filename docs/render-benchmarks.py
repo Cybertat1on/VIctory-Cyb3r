@@ -32,14 +32,16 @@ LANGUAGES = {
     "en": {
         "months": "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(),
         "stage": "EXPERIMENTAL",
-        "heading": "Full HD performance",
+        "heading": "Current target · Series X at 1440p",
         "pipeline": "internal",
         "generation": "Frame generation off",
         "cap": "FPS cap",
-        "road_check": "Road check · Feng Shui",
-        "milestone": "Stability milestone · pending",
-        "target": "Long-term target",
-        "scenes": "Rendered performance by scene",
+        "goals": "Stability milestone / long-term goal",
+        "goal_state": "Heavy scenes remain below 30 rendered FPS",
+        "series_x_results": "Series X scene tests",
+        "series_x_method": "P99 frame time shown as the median of one-second windows",
+        "milliseconds": "ms",
+        "scenes": "Full HD control · performance by scene",
         "scene_column": "SCENE AND REPORTING WINDOWS",
         "fps_column": "RENDERED FPS",
         "time_column": "FRAME TIME · MS",
@@ -56,7 +58,7 @@ LANGUAGES = {
         "method": "P10 is the 10th percentile of reporting-window FPS. Feng Shui uses four gameplay windows.",
         "coverage": "Scene rows cover different workloads. The night drive includes frame capture.",
         "memory": "GB",
-        "validation": "Local validation",
+        "validation": "Additional local validation",
         "weather": "Cyb3r · weather compute PSO",
         "gpu_test": "GPU test {passed}/{run} · verified in a normal launch",
         "weather_fps": "FPS gain unmeasured",
@@ -67,14 +69,16 @@ LANGUAGES = {
     "ru": {
         "months": "ЯНВ ФЕВ МАР АПР МАЙ ИЮН ИЮЛ АВГ СЕН ОКТ НОЯ ДЕК".split(),
         "stage": "ЭКСПЕРИМЕНТАЛЬНАЯ СБОРКА",
-        "heading": "Производительность в Full HD",
+        "heading": "Текущий профиль · Series X в 1440p",
         "pipeline": "внутреннее",
         "generation": "Генерация кадров выкл.",
         "cap": "лимит FPS",
-        "road_check": "Дорожный замер · «Фэншуй»",
-        "milestone": "Порог стабильности · не достигнут",
-        "target": "Долгосрочная цель",
-        "scenes": "FPS и время кадра по сценам",
+        "goals": "Порог стабильности / долгосрочная цель",
+        "goal_state": "Тяжёлые сцены пока ниже 30 FPS рендера",
+        "series_x_results": "Замеры сцен на Series X",
+        "series_x_method": "P99 времени кадра — медиана значений по секундным окнам",
+        "milliseconds": "мс",
+        "scenes": "Контроль Full HD · FPS и время кадра",
         "scene_column": "СЦЕНА И ОКНА ЗАМЕРА",
         "fps_column": "FPS РЕНДЕРА",
         "time_column": "ВРЕМЯ КАДРА · МС",
@@ -91,7 +95,7 @@ LANGUAGES = {
         "method": "P10 — 10-й процентиль FPS по окнам. Для «Фэншуй» взяты четыре окна игрового процесса.",
         "coverage": "Строки отражают разные сцены и нагрузки. Ночной заезд включал захват кадров.",
         "memory": "ГБ",
-        "validation": "Проверено на нашем ПК",
+        "validation": "Дополнительные проверки на нашем ПК",
         "weather": "Cyb3r · вычислительный PSO погоды",
         "gpu_test": "Тест GPU {passed}/{run} · подтверждено при обычном запуске",
         "weather_fps": "Прирост FPS не измерен",
@@ -153,54 +157,85 @@ def prepare_axis(axis, limits, ticks, rows):
 
 
 def header(fig, data, language, words):
-    profile = data["profile"]
+    profile = data["series_x"]
     hardware = data["hardware"]
     unit = words["memory"]
-    updated = date_caption(data["validation"]["date"], words)
-    label(fig, 0.047, 0.955, "VIctory-Cyb3r", 26, CYAN, "bold", fontstyle="oblique")
+    updated = date_caption(profile["date"], words)
+    label(fig, 0.047, 0.964, "VIctory-Cyb3r", 26, CYAN, "bold", fontstyle="oblique")
     label(
-        fig, 0.953, 0.953, f"{words['stage']}   ·   {updated}", 10, MUTED, "bold",
+        fig, 0.953, 0.964, f"{words['stage']}   ·   {updated}", 10, MUTED, "bold",
         ha="right",
     )
-    label(fig, 0.046, 0.905, words["heading"], 30, TEXT, "bold")
+    label(fig, 0.046, 0.921, words["heading"], 30, TEXT, "bold")
     label(
-        fig, 0.047, 0.870,
+        fig, 0.047, 0.888,
         f"{profile['output']}  ·  {profile['internal']} {words['pipeline']}  ·  "
-        f"{profile['console']}  ·  {profile['upscaler']}  ·  {words['generation']}  ·  "
-        f"{words['cap']} {profile['cap_fps']}",
+        f"{profile['upscaler']}  ·  {words['generation']}",
         12.5,
     )
     label(
-        fig, 0.047, 0.841,
+        fig, 0.047, 0.863,
         f"{hardware['cpu']}  ·  {hardware['gpu']} {hardware['vram_gb']} {unit} "
         f"({hardware['driver']})  ·  {hardware['ram_gb']} {unit} {hardware['ram_type']}  ·  "
-        f"{hardware['benchmark_drive']}  ·  {hardware['os']}",
+        f"{profile['drive']}  ·  {hardware['os']}",
         12, MUTED,
     )
-    latest = next(scene for scene in data["scenes"] if scene["id"] == "feng-shui")
-    cards = (
-        (words["road_check"], f"{number(latest['median_fps'], language, 2)} FPS", CYAN),
-        (words["milestone"], f"{data['goals']['stable_fps']} FPS", TEXT),
-        (words["target"], f"{data['goals']['target_fps']} FPS", CORAL),
-    )
-    for position, (caption, value, color) in enumerate(cards):
-        x = 0.044 + position * 0.308
-        box(fig, x, 0.737, 0.296, 0.076, CARD)
-        label(fig, x + 0.017, 0.792, caption, 11, MUTED, "bold")
-        label(fig, x + 0.017, 0.762, value, 24, color, "bold")
+
+
+def series_x_chart(fig, data, language, words):
+    profile = data["series_x"]
+    goals = data["goals"]
+    scenes = profile["scenes"]
+    plot_x, plot_bottom, plot_height = 0.345, 0.692, 0.077
+    box(fig, 0.044, 0.632, 0.912, 0.203, PANEL)
+    label(fig, 0.063, 0.813, words["series_x_results"], 19, weight="bold")
+    label(fig, 0.930, 0.813, profile["runtime"], 12, CORAL, "bold", ha="right")
+    label(fig, plot_x, 0.785, words["fps_column"], 10, CYAN, "bold")
+    axis = fig.add_axes([plot_x, plot_bottom, 0.295, plot_height], facecolor="none")
+    prepare_axis(axis, (0, 32), (0, 10, 20, 30), len(scenes))
+    axis.axvline(goals["stable_fps"], color=CYAN, linewidth=1.1, linestyle=(0, (4, 4)))
+
+    for row, scene in enumerate(scenes):
+        y = plot_bottom + plot_height * (1 - (row + 0.5) / len(scenes))
+        low, high = (number(fps, language) for fps in scene["range_fps"])
+        p99 = number(scene["p99_frame_ms"], language, 2, trim=True)
+        long_frames = number(scene["intervals_over_100_ms_percent"], language, 2)
+        units = words["milliseconds"]
+        label(fig, 0.063, y + 0.007, scene[language], 13.2, TEXT, "bold")
+        context = f"{low}–{high} FPS   ·   P99 {p99} {units}   ·   {long_frames}% >100 {units}"
+        label(fig, 0.063, y - 0.007, context, 9.7, MUTED)
+        fps = scene["median_fps"]
+        axis.barh(row, fps, height=0.54, color=CYAN, zorder=3)
+        axis.text(
+            fps + 0.8, row, number(fps, language), color=TEXT, fontsize=11,
+            va="center", fontweight="bold", zorder=5,
+        )
+
+    box(fig, 0.665, 0.677, 0.266, 0.097, CARD)
+    label(fig, 0.680, 0.753, words["goals"], 9.5, MUTED, "bold")
+    label(fig, 0.680, 0.724, f"{goals['stable_fps']} / {goals['target_fps']} FPS", 20, CORAL, "bold")
+    label(fig, 0.680, 0.698, words["goal_state"], 9, MUTED)
+    label(fig, 0.063, 0.650, words["series_x_method"], 10, MUTED)
 
 
 def scene_charts(fig, data, language, words):
     scenes = data["scenes"]
-    plot_bottom = 0.442
-    plot_height = 0.190
+    profile = data["profile"]
+    plot_bottom = 0.376
+    plot_height = 0.162
     fps_x, time_x = 0.358, 0.749
-    box(fig, 0.044, 0.386, 0.912, 0.327, PANEL)
-    label(fig, 0.063, 0.687, words["scenes"], 19, weight="bold")
-    label(fig, 0.930, 0.687, date_caption(data["date"], words), 10, MUTED, "bold", ha="right")
-    label(fig, 0.063, 0.655, words["scene_column"], 10, MUTED, "bold")
-    label(fig, fps_x, 0.655, words["fps_column"], 10, CYAN, "bold")
-    label(fig, time_x, 0.655, words["time_column"], 10, CORAL, "bold")
+    box(fig, 0.044, 0.328, 0.912, 0.284, PANEL)
+    label(fig, 0.063, 0.588, words["scenes"], 19, weight="bold")
+    old_context = f"{date_caption(data['date'], words)}   ·   {data['hardware']['benchmark_drive']}"
+    label(fig, 0.930, 0.588, old_context, 10, MUTED, "bold", ha="right")
+    old_profile = (
+        f"{profile['output']}   ·   {profile['internal']} {words['pipeline']}   ·   {profile['console']}   ·   "
+        f"{profile['upscaler']}   ·   {words['generation']}   ·   {words['cap']} {profile['cap_fps']}"
+    )
+    label(fig, 0.063, 0.570, old_profile, 10, MUTED)
+    label(fig, 0.063, 0.550, words["scene_column"], 10, MUTED, "bold")
+    label(fig, fps_x, 0.550, words["fps_column"], 10, CYAN, "bold")
+    label(fig, time_x, 0.550, words["time_column"], 10, CORAL, "bold")
 
     fps = fig.add_axes([fps_x, plot_bottom, 0.356, plot_height], facecolor="none")
     frame_time = fig.add_axes([time_x, plot_bottom, 0.174, plot_height], facecolor="none")
@@ -222,8 +257,8 @@ def scene_charts(fig, data, language, words):
         )
         if scene.get("frame_capture"):
             caption += f"   ·   {words['capture']}"
-        label(fig, 0.063, y + 0.005, scene[language], 13.2, TEXT, "bold")
-        label(fig, 0.063, y - 0.009, caption, 9.2, MUTED)
+        label(fig, 0.063, y + 0.004, scene[language], 13.2, TEXT, "bold")
+        label(fig, 0.063, y - 0.008, caption, 9.2, MUTED)
         median = scene["median_fps"]
         p10 = scene["p10_fps"]
         mean_ms = scene["median_frame_ms"]
@@ -245,12 +280,12 @@ def scene_charts(fig, data, language, words):
             fontsize=10.5, va="center", fontweight="bold", zorder=5,
         )
 
-    label(fig, 0.064, 0.406, "■", 12, CYAN)
-    label(fig, 0.079, 0.406, words["median"], 10, MUTED)
-    label(fig, 0.212, 0.406, "◆", 11, TEXT)
-    label(fig, 0.227, 0.406, words["p10"], 10, MUTED)
-    label(fig, 0.749, 0.406, "■", 12, CORAL)
-    label(fig, 0.764, 0.406, words["frame"], 9.5, MUTED)
+    label(fig, 0.064, 0.345, "■", 12, CYAN)
+    label(fig, 0.079, 0.345, words["median"], 10, MUTED)
+    label(fig, 0.212, 0.345, "◆", 11, TEXT)
+    label(fig, 0.227, 0.345, words["p10"], 10, MUTED)
+    label(fig, 0.749, 0.345, "■", 12, CORAL)
+    label(fig, 0.764, 0.345, words["frame"], 9.5, MUTED)
 
 
 def outcome_cards(fig, data, language, words):
@@ -264,30 +299,30 @@ def outcome_cards(fig, data, language, words):
         after = measurement["after_seconds"]
         delta = (after - before) / before * 100
         change = f"{'−' if delta < 0 else '+'}{number(abs(delta), language)}%"
-        box(fig, x, 0.255, 0.450, 0.106, CARD)
-        label(fig, x + 0.018, 0.336, measurement[language], 14, TEXT, "bold")
+        box(fig, x, 0.217, 0.450, 0.090, CARD)
+        label(fig, x + 0.018, 0.286, measurement[language], 14, TEXT, "bold")
         label(
-            fig, x + 0.017, 0.302,
+            fig, x + 0.017, 0.257,
             f"{number(before, language, 2)} → {number(after, language, 2)} {words['seconds']}",
             23, TEXT, "bold",
         )
-        label(fig, x + 0.299, 0.302, change, 19, CYAN if delta < 0 else CORAL, "bold")
-        label(fig, x + 0.018, 0.273, measurement[f"note_{language}"], 10, MUTED)
+        label(fig, x + 0.299, 0.257, change, 19, CYAN if delta < 0 else CORAL, "bold")
+        label(fig, x + 0.018, 0.232, measurement[f"note_{language}"], 10, MUTED)
 
     if len(loading) == 1:
         x = 0.506
-        box(fig, x, 0.255, 0.450, 0.106, CARD)
-        label(fig, x + 0.018, 0.336, words["warmup"], 14, TEXT, "bold")
+        box(fig, x, 0.217, 0.450, 0.090, CARD)
+        label(fig, x + 0.018, 0.286, words["warmup"], 14, TEXT, "bold")
         label(
-            fig, x + 0.017, 0.302,
+            fig, x + 0.017, 0.257,
             f"{grouping(warmup['compiled'], language)} / {grouping(warmup['selected'], language)}",
             23, TEXT, "bold",
         )
         label(
-            fig, x + 0.299, 0.302,
+            fig, x + 0.299, 0.257,
             f"{number(warmup['minutes'], language)} {words['warm_duration']}", 19, CORAL, "bold",
         )
-        label(fig, x + 0.018, 0.273, words["warm_metrics"], 10, MUTED)
+        label(fig, x + 0.018, 0.232, words["warm_metrics"], 10, MUTED)
 
 
 def validation_panel(fig, data, language, words):
@@ -295,39 +330,40 @@ def validation_panel(fig, data, language, words):
     weather = validation["weather"]
     beach = validation["washington_beach"]
     date_and_drive = f"{date_caption(validation['date'], words)}   ·   {validation['drive']}"
-    box(fig, 0.044, 0.095, 0.912, 0.137, PANEL)
-    label(fig, 0.063, 0.211, words["validation"], 17, weight="bold")
-    label(fig, 0.930, 0.211, date_and_drive, 10, MUTED, "bold", ha="right")
+    box(fig, 0.044, 0.081, 0.912, 0.117, PANEL)
+    label(fig, 0.063, 0.180, words["validation"], 17, weight="bold")
+    label(fig, 0.930, 0.180, date_and_drive, 10, MUTED, "bold", ha="right")
 
-    label(fig, 0.063, 0.180, words["weather"], 13, TEXT, "bold")
+    label(fig, 0.063, 0.153, words["weather"], 13, TEXT, "bold")
     selected = weather["selected"]
     acceptance = f"{weather['before_accepted']}/{selected} → {weather['after_accepted']}/{selected}"
-    label(fig, 0.063, 0.151, acceptance, 21, CYAN, "bold")
+    label(fig, 0.063, 0.129, acceptance, 21, CYAN, "bold")
     test = words["gpu_test"].format(passed=weather["gpu_tests_passed"], run=weather["gpu_tests_run"])
-    label(fig, 0.063, 0.124, test, 9.5, MUTED)
-    label(fig, 0.063, 0.107, words["weather_fps"], 9.5, MUTED)
+    label(fig, 0.063, 0.106, test, 9.5, MUTED)
+    label(fig, 0.063, 0.091, words["weather_fps"], 9.5, MUTED)
 
-    label(fig, 0.518, 0.180, f"{beach['runtime']} · {words['washington']}", 13, TEXT, "bold")
+    label(fig, 0.518, 0.153, f"{beach['runtime']} · {words['washington']}", 13, TEXT, "bold")
     medians = " / ".join(number(fps, language, 2, trim=True) for fps in beach["median_fps"])
-    label(fig, 0.518, 0.151, f"{medians} FPS", 21, CORAL, "bold")
+    label(fig, 0.518, 0.129, f"{medians} FPS", 21, CORAL, "bold")
     fps_low, fps_high = (number(fps, language) for fps in beach["kemerd_fps"])
     cross_build = words["cross_build"].format(
         fps_low=fps_low, fps_high=fps_high, estimate=beach["estimate_percent"],
     )
     head = words["head"].format(visible=beach["head_and_hair_visible"], runs=beach["observed_runs"])
-    label(fig, 0.518, 0.124, cross_build, 9.5, MUTED)
-    label(fig, 0.518, 0.107, head, 9.5, MUTED)
+    label(fig, 0.518, 0.106, cross_build, 9.5, MUTED)
+    label(fig, 0.518, 0.091, head, 9.5, MUTED)
 
 
 def render(data, language):
     words = LANGUAGES[language]
-    fig = plt.figure(figsize=(14, 11.4), facecolor=BACKGROUND, layout=None)
+    fig = plt.figure(figsize=(14, 13.4), facecolor=BACKGROUND, layout=None)
     header(fig, data, language, words)
+    series_x_chart(fig, data, language, words)
     scene_charts(fig, data, language, words)
     outcome_cards(fig, data, language, words)
     validation_panel(fig, data, language, words)
-    label(fig, 0.048, 0.068, words["method"], 10, MUTED)
-    label(fig, 0.048, 0.048, words["coverage"], 10, MUTED)
+    label(fig, 0.048, 0.058, words["method"], 10, MUTED)
+    label(fig, 0.048, 0.041, words["coverage"], 10, MUTED)
     if len(data["loading"]) == 2:
         warmup = data["warmup"]
         summary = (
@@ -335,7 +371,7 @@ def render(data, language):
             f"{grouping(warmup['selected'], language)} PSO · "
             f"{number(warmup['minutes'], language)} {words['warm_duration']}"
         )
-        label(fig, 0.048, 0.026, summary, 10, MUTED)
+        label(fig, 0.048, 0.022, summary, 10, MUTED)
     name = "frame-pacing.png" if language == "en" else "frame-pacing.ru.png"
     fig.savefig(DOCS / "media" / name, dpi=150, facecolor=BACKGROUND)
     plt.close(fig)
