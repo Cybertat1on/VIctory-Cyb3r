@@ -47,11 +47,11 @@ const ALLOWED_DOC_IMAGES: &[(&str, &str)] = &[
     ),
     (
         "docs/media/frame-pacing.png",
-        "963c42b97b59b48e4867c8aa6a022057533ae831d6e4967f5931b18dd2643c8e",
+        "46fb5eca14456c8dcf30b7993a78274a93c8b2ac05985747bd83dc39bbc535a3",
     ),
     (
         "docs/media/frame-pacing.ru.png",
-        "10c9f9e47299b04df318497581fb6b8b50861edec84327ee7a165ea89141b151",
+        "21af627b7883aeb3d6b458bc5c16b7c75311cbf7f4343853b666f0ab2a679e4c",
     ),
 ];
 

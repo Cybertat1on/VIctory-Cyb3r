@@ -22,6 +22,34 @@
     "stable_fps": 30,
     "target_fps": 60
   },
+  "series_x": {
+    "date": "2026-11-30",
+    "output": "2560×1440",
+    "internal": "1706×960",
+    "console": "Series X",
+    "upscaler": "DLSS Quality / K",
+    "frame_generation": false,
+    "runtime": "FoxHound v0.8.2",
+    "drive": "ADATA LEGEND 960 NVMe",
+    "scenes": [
+      {
+        "en": "Starlet Motel",
+        "ru": "Мотель Starlet",
+        "median_fps": 17.2,
+        "range_fps": [16.6, 17.9],
+        "p99_frame_ms": 92.95,
+        "intervals_over_100_ms_percent": 2.18
+      },
+      {
+        "en": "Gone Fishing · open water",
+        "ru": "«Крупный улов» · открытая вода",
+        "median_fps": 20.6,
+        "range_fps": [13.6, 22.7],
+        "p99_frame_ms": 115.95,
+        "intervals_over_100_ms_percent": 8.09
+      }
+    ]
+  },
   "warmup": {
     "compiled": 5048,
     "selected": 5055,

@@ -2,11 +2,44 @@
 
 [Русский](README.ru.md)
 
-![VIctory-Cyb3r cover](docs/media/cover.png)
+An experimental Windows fork of the VIctory Xbox Series compatibility layer with a local launcher and remappable keyboard and mouse controls.
 
-An experimental Windows fork of the VIctory Xbox Series compatibility layer, with a Full HD Series S profile, a local launcher, and remappable keyboard and mouse controls.
+[Quick start](#quick-start) · [Controls](#change-the-controls) · [Test PC](#benchmark-system)
 
-[Install](#quick-start) · [Controls](#change-the-controls) · [Progress](#measured-progress) · [Test PC](#benchmark-system)
+## Measured progress
+
+**Current lab target — Series X at 2560×1440**, DLSS Quality preset K, frame generation off. The public quick launcher starts in **Series S at 1920×1080**. The first stability milestone is **30 rendered FPS (33.3 ms per frame)**. The longer-term target is **60 FPS**. Heavy scenes remain below both.
+
+| Local Series X test on RTX 5060 Ti | Median rendered FPS | Range across measured windows | Median window P99 |
+| --- | ---: | ---: | ---: |
+| FoxHound v0.8.2 · Starlet Motel | **17.2** | 16.6–17.9 | 92.95 ms |
+| FoxHound v0.8.2 · open water, Gone Fishing | **20.6** | 13.6–22.7 | 115.95 ms |
+
+The motel test used the same save as an earlier Kemerd run at **17.7 FPS**. Different pipeline queues and caches prevent a direct speedup estimate. On the boat, the pipeline queue was empty and **8.09%** of measured frame intervals exceeded 100 ms. The sampled frames showed the water surface and faces without large dark tiles. Underwater rendering, dense traffic and the full campaign still need coverage. [FoxHound source release](https://github.com/readmet3xt-lab/foxhound/releases/tag/v0.8.2)
+
+![Series X 1440p FPS and frame pacing followed by the November 28 Full HD control](docs/media/frame-pacing.png)
+
+- **November 30, Cyb3r weather shader.** On the RTX 5060 Ti, the previously rejected weather compute pipeline went from **0/1 to 1/1** successful D3D12 creation. The GPU test passed and a normal game launch confirmed that the title bound and created the pipeline. The new shader cache prepared 2,464 recorded pipelines in 165 seconds. This check established compatibility for that shader. A paired FPS measurement is pending. [Upstream shader change](https://github.com/DoubleGhosty/cool_fox/pull/130)
+- **November 30, FoxHound 0.8.2 comparison.** Lucia's head and hair appeared in two Washington Beach runs at 1080p, DLSS Quality/K and frame generation off. In late windows with 4,300–4,800 draws and an empty pipeline queue, medians were **21.45 and 20.7 rendered FPS**. Earlier Kemerd samples in the same workload band measured **19.7–19.9 FPS**, a difference of roughly **6%** across the two runtimes with separate caches. The FoxHound results are a reference for further Cyb3r work. [FoxHound source release](https://github.com/readmet3xt-lab/foxhound/releases/tag/v0.8.2)
+
+<details>
+<summary>Full HD control and earlier scene measurements</summary>
+
+| Scene | Median rendered FPS | P10 rendered FPS | Median window mean |
+| --- | ---: | ---: | ---: |
+| Gone Fishing, shoreline | 21.55 | 15.4 | 46.4 ms |
+| Company Cars, hotel | 25.95 | 19.4 | 38.6 ms |
+| Prologue | 26.3 | 20.2 | 38.0 ms |
+| Feng Shui, road after loading | 18.85 | — | 53.05 ms |
+
+P10 is the lower tenth percentile across timing windows. The shoreline and hotel each used 24 windows over 120 seconds with a warmed cache. The prologue used 51 windows over 260 seconds with an empty pipeline queue. Feng Shui is a short smoke test with four road windows and an empty pipeline queue. One menu transition was excluded. These are separate scene measurements.
+
+- **Load time.** The Windows file cache for synchronous archive reads shortened the warmed Feng Shui load from **70.9 to 60.6 seconds (−14.4%)** in a same-save SATA A/B comparison. Both runs had an empty pipeline queue. [Upstream file I/O change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/941)
+- **SATA → NVMe.** One paired Feng Shui run using the same executable, save and cache seed reached the first world sample in 67.34 → 63.19 seconds (−6.2%). Peak queued PSOs differed (155 on SATA, 59 on NVMe). The six later road windows measured medians of 20.45 → 20.75 rendered FPS and 49.0 → 48.3 ms. A repeat with both queues empty is needed to measure the effect on frame rate.
+- **Pipeline warm-up.** The initial 23.4-minute warm-up built 5,048 of 5,055 pipelines in the startup library. Queuing the prologue head blend-shape pipeline early made it ready 67.8 seconds before first use in a separate comparison. Faces were visible in the inspected shots. [Upstream face pipeline change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/703)
+- **City route.** A diagnostic walk at Washington Beach measured a 17.0 FPS median over nine five-second samples. A two-minute night drive returned 14.1 FPS median and 12.8 FPS P10. Both runs recorded frames. The Feng Shui smoke test showed visible hair and facial details, with black surfaces still visible on some roadside objects.
+
+</details>
 
 ## Quick start
 
@@ -74,28 +107,6 @@ Releasing **F** switches the layout after an enter or exit input. Custom **Enter
 
 </details>
 
-## Measured progress
-
-**Current stage — Full HD scene validation.** The first milestone is sustained **30 rendered FPS**, with **33.3 ms** available per frame. Heavy scenes still fall below that target. Full-campaign coverage and repeatable traffic, water, and cutscene stress tests are pending.
-
-![Rendered FPS, frame time, and the current validation stage](docs/media/frame-pacing.png)
-
-| Scene | Median rendered FPS | P10 rendered FPS | Median window mean |
-| --- | ---: | ---: | ---: |
-| Gone Fishing, shoreline | 21.55 | 15.4 | 46.4 ms |
-| Company Cars, hotel | 25.95 | 19.4 | 38.6 ms |
-| Prologue | 26.3 | 20.2 | 38.0 ms |
-| Feng Shui, road after loading | 18.85 | — | 53.05 ms |
-
-P10 is the lower tenth percentile across timing windows. The shoreline and hotel each used 24 windows over 120 seconds with a warmed cache. The prologue used 51 windows over 260 seconds with an empty pipeline queue. Feng Shui is a short smoke test with four road windows and an empty pipeline queue. One menu transition was excluded. These are separate scene measurements.
-
-- **Load time.** The Windows file cache for synchronous archive reads shortened the warmed Feng Shui load from **70.9 to 60.6 seconds (−14.4%)** in a same-save SATA A/B comparison. Both runs had an empty pipeline queue. [Upstream file I/O change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/941)
-- **SATA → NVMe.** One paired Feng Shui run using the same executable, save and cache seed reached the first world sample in 67.34 → 63.19 seconds (−6.2%). Peak queued PSOs differed (155 on SATA, 59 on NVMe). The six later road windows measured medians of 20.45 → 20.75 rendered FPS and 49.0 → 48.3 ms. A repeat with both queues empty is needed to measure the effect on frame rate.
-- **Pipeline warm-up.** The initial 23.4-minute warm-up built 5,048 of 5,055 pipelines in the startup library. Queuing the prologue head blend-shape pipeline early made it ready 67.8 seconds before first use in a separate comparison. Faces were visible in the inspected shots. [Upstream face pipeline change](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/703)
-- **City route.** A diagnostic walk at Washington Beach measured a 17.0 FPS median over nine five-second samples. A two-minute night drive returned 14.1 FPS median and 12.8 FPS P10. Both runs recorded frames. The Feng Shui smoke test showed visible hair and facial details, with black surfaces still visible on some roadside objects.
-- **November 30, Cyb3r weather shader.** On the RTX 5060 Ti, the previously rejected weather compute pipeline went from **0/1 to 1/1** successful D3D12 creation. The GPU test passed and a normal game launch confirmed that the title bound and created the pipeline. The new shader cache prepared 2,464 recorded pipelines in 165 seconds. This check established compatibility for that shader. A paired FPS measurement is pending. [Upstream shader change](https://github.com/DoubleGhosty/cool_fox/pull/130)
-- **November 30, FoxHound 0.8.2 comparison.** Lucia's head and hair appeared in two Washington Beach runs at 1080p, DLSS Quality/K and frame generation off. In late windows with 4,300–4,800 draws and an empty pipeline queue, medians were **21.45 and 20.7 rendered FPS**. Earlier Kemerd samples in the same workload band measured **19.7–19.9 FPS**, a difference of roughly **6%** across the two runtimes with separate caches. The FoxHound results are a reference for further Cyb3r work. [FoxHound source release](https://github.com/readmet3xt-lab/foxhound/releases/tag/v0.8.2)
-
 ## Benchmark system
 
 Test system used for the November 28–30, 2026 measurements.
@@ -110,8 +121,9 @@ Test system used for the November 28–30, 2026 measurements.
 | RAM | 32 GB ADATA/XPG, 2×16 GB AX5U6000C3016G-DTLABBK, running at DDR5-4800 |
 | SATA test drive | Samsung SSD 860 EVO 1 TB, firmware RVT04B6Q |
 | Current game drive | ADATA LEGEND 960 1 TB NVMe, firmware A232W74H |
-| Game and profile | Xbox Series 1.0.2.1, Series S profile |
-| Render settings | 1280×720 internal, 1920×1080 fullscreen output on the secondary display, DLSS Quality preset K, 30 FPS cap, frame generation off |
+| Game | Xbox Series 1.0.2.1 |
+| Current lab profile | Series X, 1706×960 input to 2560×1440 output, DLSS Quality preset K, frame generation off, NVMe |
+| Quick launcher and historical Full HD control | Series S, 1280×720 input to 1920×1080 fullscreen output, DLSS Quality preset K, 30 FPS cap, frame generation off. The November 28 control was on SATA. |
 | Upscaling libraries | NVIDIA Streamline 2.14.16.0, DLSS DLL 310.9.16.0 |
 
 The shoreline and hotel reference runs used build `1ae30e1`. The Feng Shui road check used `a745a3d`. The measured DLSS profile uses a GeForce RTX GPU. Other GPUs and RAM capacities still need profiling.
